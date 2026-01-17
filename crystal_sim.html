@@ -1,0 +1,2919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crystallography Simulation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* Modern Base */
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background: radial-gradient(circle at 50% 50%, #0f172a 0%, #020617 100%);
+            color: #e2e8f0; 
+            font-family: 'Inter', sans-serif; 
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        #canvas-container { width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; z-index: 0; }
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; display: flex; flex-direction: column; padding: 1rem; box-sizing: border-box; }
+        .interactive { pointer-events: auto; }
+        
+        /* Modern Glassmorphism */
+        .glass-panel { 
+            background: rgba(15, 23, 42, 0.65); 
+            backdrop-filter: blur(20px); 
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08); 
+            box-shadow: 0 4px 24px -1px rgba(0, 0, 0, 0.2); 
+        }
+        
+        /* Sleek Scrollbar */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+        
+        /* Modern Range Slider */
+        input[type=range] {
+            -webkit-appearance: none; 
+            width: 100%; 
+            background: transparent; 
+            margin: 8px 0;
+        }
+        input[type=range]:focus { outline: none; }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            transition: background 0.2s;
+        }
+        input[type=range]:hover::-webkit-slider-runnable-track { background: rgba(255,255,255,0.15); }
+        input[type=range]::-webkit-slider-thumb {
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 2px solid #0f172a;
+        }
+        input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); background: #7dd3fc; }
+        
+        /* Modern Checkbox */
+        .form-checkbox {
+            appearance: none;
+            background-color: rgba(15, 23, 42, 0.5);
+            margin: 0;
+            font: inherit;
+            color: currentColor;
+            width: 1.15em;
+            height: 1.15em;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 0.25em;
+            display: grid;
+            place-content: center;
+            transition: all 0.2s;
+        }
+        .form-checkbox::before {
+            content: "";
+            width: 0.65em;
+            height: 0.65em;
+            transform: scale(0);
+            transition: 120ms transform ease-in-out;
+            box-shadow: inset 1em 1em white;
+            transform-origin: center;
+            clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+        }
+        .form-checkbox:checked { background-color: #38bdf8; border-color: #38bdf8; }
+        .form-checkbox:checked::before { transform: scale(1); }
+
+        /* Color Picker Styling */
+        input[type=color] {
+            -webkit-appearance: none; border: none; width: 32px; height: 32px; padding: 0; background: none; cursor: pointer;
+        }
+        input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+        input[type=color]::-webkit-color-swatch { border: 2px solid rgba(255,255,255,0.2); border-radius: 8px; transition: border 0.2s; }
+        input[type=color]:hover::-webkit-color-swatch { border-color: rgba(255,255,255,0.8); }
+
+        /* Button & Tab Styling */
+        .tab-btn { 
+            position: relative;
+            background-color: transparent; 
+            color: #94a3b8; 
+            border-radius: 8px;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .tab-btn:hover { color: white; background: rgba(255,255,255,0.08); }
+        .tab-btn.active { 
+            background: rgba(255, 255, 255, 0.1);
+            color: white; 
+            font-weight: 600;
+        }
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40%;
+            height: 2px;
+            background: #38bdf8;
+            border-radius: 2px;
+            box-shadow: 0 -2px 10px #38bdf8;
+        }
+
+        /* Specific Colors for Active Tabs */
+        .tab-btn#btn-systems.active::after { background: #38bdf8; box-shadow: 0 -2px 10px #38bdf8; }
+        .tab-btn#btn-unitcell.active::after { background: #34d399; box-shadow: 0 -2px 10px #34d399; }
+        .tab-btn#btn-symmetry.active::after { background: #a78bfa; box-shadow: 0 -2px 10px #a78bfa; }
+        .tab-btn#btn-defects.active::after { background: #fb7185; box-shadow: 0 -2px 10px #fb7185; }
+        .tab-btn#btn-calc.active::after { background: #fb923c; box-shadow: 0 -2px 10px #fb923c; }
+        .tab-btn#btn-reciprocal.active::after { background: #fbbf24; box-shadow: 0 -2px 10px #fbbf24; }
+        .tab-btn#btn-appearance.active::after { background: #e879f9; box-shadow: 0 -2px 10px #e879f9; }
+
+        /* Animation Classes */
+        .animate-fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .flash-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; opacity: 0; pointer-events: none; z-index: 100;
+            transition: opacity 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        /* Tooltip Helper */
+        [title]:hover::after {
+            /* Basic tooltip logic could go here, or rely on browser default */
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Canvas -->
+    <div id="canvas-container"></div>
+    <div id="flash-overlay" class="flash-overlay"></div>
+
+    <!-- UI Overlay -->
+    <div id="ui-layer">
+        
+        <!-- Header (Floating Bar) -->
+        <div class="w-full flex justify-between items-center glass-panel interactive z-50 rounded-2xl px-6 py-3 mb-4 shrink-0 transition-all hover:bg-slate-900/70">
+            <!-- Branding -->
+            <div class="flex flex-col select-none">
+                <h1 class="flex items-center gap-2">
+                    <!-- Crystal Logo -->
+                    <svg class="w-8 h-8 text-sky-400 drop-shadow-[0_0_10px_rgba(56,189,248,0.6)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                    </svg>
+                    <span class="text-2xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-cyan-300 drop-shadow-sm">CRYSTAL SIM</span>
+                    <span class="text-xs font-extrabold tracking-widest text-sky-100 mt-1.5 ml-1.5 opacity-90 drop-shadow-sm">BY FAHIM (MSE 20, RU)</span>
+                </h1>
+            </div>
+            
+            <!-- Navigation Tabs (Pill style) -->
+            <div class="flex items-center gap-1 bg-black/20 p-1 rounded-xl border border-white/5">
+                <button onclick="setMode('systems')" id="btn-systems" class="tab-btn px-3 py-1.5 text-xs text-sky-300/80 hover:text-sky-200 active">Crystal Systems</button>
+                <button onclick="setMode('unitcell')" id="btn-unitcell" class="tab-btn px-3 py-1.5 text-xs text-emerald-300/80 hover:text-emerald-200">Planes</button>
+                <button onclick="setMode('symmetry')" id="btn-symmetry" class="tab-btn px-3 py-1.5 text-xs text-violet-300/80 hover:text-violet-200">Symmetry Operations</button>
+                <button onclick="setMode('defects')" id="btn-defects" class="tab-btn px-3 py-1.5 text-xs text-rose-300/80 hover:text-rose-200">Defects</button>
+                <button onclick="setMode('calc')" id="btn-calc" class="tab-btn px-3 py-1.5 text-xs text-orange-300/80 hover:text-orange-200">Density</button>
+                <button onclick="setMode('reciprocal')" id="btn-reciprocal" class="tab-btn px-3 py-1.5 text-xs text-amber-300/80 hover:text-amber-200">Reciprocal</button>
+                <button onclick="setMode('appearance')" id="btn-appearance" class="tab-btn px-3 py-1.5 text-xs text-fuchsia-300/80 hover:text-fuchsia-200">Visuals</button>
+            </div>
+
+            <!-- Top Right Controls -->
+            <div class="flex items-center space-x-4">
+                <!-- Reset View -->
+                <button onclick="resetCamera()" class="p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white hover:bg-sky-600 transition-all shadow-lg border border-slate-700 hover:border-sky-500" title="Reset View">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Workspace -->
+        <div class="flex-1 flex relative overflow-hidden">
+            
+            <!-- Left Sidebar (Floating Panel) -->
+            <div id="sidebar" class="w-80 h-full glass-panel interactive p-6 overflow-y-auto rounded-2xl transform transition-transform duration-300 absolute left-0 top-0 bottom-0 z-40 flex flex-col gap-6">
+                
+                <!-- MODE: CRYSTAL SYSTEMS -->
+                <div id="mode-systems" class="space-y-6 animate-fade-in">
+                    <div>
+                        <h2 class="text-[10px] uppercase tracking-widest text-slate-400 font-bold mb-3 border-b border-white/5 pb-2">Lattice Presets</h2>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="setSystemPreset('cubic')" class="text-xs bg-slate-800/40 hover:bg-sky-500/20 hover:text-sky-300 text-slate-300 border border-white/5 hover:border-sky-500/30 py-2.5 px-2 rounded-lg transition duration-200">Cubic</button>
+                            <button onclick="setSystemPreset('tetragonal')" class="text-xs bg-slate-800/40 hover:bg-sky-500/20 hover:text-sky-300 text-slate-300 border border-white/5 hover:border-sky-500/30 py-2.5 px-2 rounded-lg transition duration-200">Tetragonal</button>
+                            <button onclick="setSystemPreset('orthorhombic')" class="text-xs bg-slate-800/40 hover:bg-sky-500/20 hover:text-sky-300 text-slate-300 border border-white/5 hover:border-sky-500/30 py-2.5 px-2 rounded-lg transition duration-200">Orthorhombic</button>
+                            <button onclick="setSystemPreset('monoclinic')" class="text-xs bg-slate-800/40 hover:bg-sky-500/20 hover:text-sky-300 text-slate-300 border border-white/5 hover:border-sky-500/30 py-2.5 px-2 rounded-lg transition duration-200">Monoclinic</button>
+                            <button onclick="setSystemPreset('triclinic')" class="text-xs bg-slate-800/40 hover:bg-sky-500/20 hover:text-sky-300 text-slate-300 border border-white/5 hover:border-sky-500/30 py-2.5 px-2 rounded-lg transition duration-200">Triclinic</button>
+                            <button onclick="setSystemPreset('hexagonal')" class="text-xs bg-slate-800/40 hover:bg-sky-500/20 hover:text-sky-300 text-slate-300 border border-white/5 hover:border-sky-500/30 py-2.5 px-2 rounded-lg transition duration-200">Hexagonal</button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="bg-black/20 p-4 rounded-xl border border-white/5">
+                            <p class="text-[10px] uppercase text-sky-400 font-bold mb-3">Axial Lengths (Å)</p>
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1"><span>a</span><span id="val-a" class="font-mono text-white">1.0</span></div>
+                                    <input type="range" min="0.5" max="2.0" step="0.1" value="1.0" id="input-a" oninput="updateLattice()">
+                                </div>
+                                <div>
+                                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1"><span>b</span><span id="val-b" class="font-mono text-white">1.0</span></div>
+                                    <input type="range" min="0.5" max="2.0" step="0.1" value="1.0" id="input-b" oninput="updateLattice()">
+                                </div>
+                                <div>
+                                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1"><span>c</span><span id="val-c" class="font-mono text-white">1.0</span></div>
+                                    <input type="range" min="0.5" max="2.0" step="0.1" value="1.0" id="input-c" oninput="updateLattice()">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-black/20 p-4 rounded-xl border border-white/5">
+                            <p class="text-[10px] uppercase text-purple-400 font-bold mb-3">Interaxial Angles</p>
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1"><span>α (Alpha)</span><span id="val-alpha" class="font-mono text-white">90°</span></div>
+                                    <input type="range" min="60" max="120" step="1" value="90" id="input-alpha" oninput="updateLattice()">
+                                </div>
+                                <div>
+                                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1"><span>β (Beta)</span><span id="val-beta" class="font-mono text-white">90°</span></div>
+                                    <input type="range" min="60" max="120" step="1" value="90" id="input-beta" oninput="updateLattice()">
+                                </div>
+                                <div>
+                                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1"><span>γ (Gamma)</span><span id="val-gamma" class="font-mono text-white">90°</span></div>
+                                    <input type="range" min="60" max="120" step="1" value="90" id="input-gamma" oninput="updateLattice()">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MODE: UNIT CELL & PLANES -->
+                <div id="mode-unitcell" class="space-y-6 hidden animate-fade-in">
+                    <h2 class="text-[10px] uppercase tracking-widest text-sky-400 font-bold border-b border-white/5 pb-2">Unit Cell Configuration</h2>
+                    
+                    <div class="space-y-2">
+                        <label class="block text-xs text-slate-400 font-medium mb-1">Structure Type</label>
+                        <select id="select-structure" onchange="updateStructure()" class="w-full bg-slate-800 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-all cursor-pointer">
+                            <option value="sc">Primitive Cubic (SC)</option>
+                            <option value="bcc">Body Centered Cubic (BCC)</option>
+                            <option value="fcc">Face Centered Cubic (FCC)</option>
+                            <option value="hcp">Hexagonal Close Packed (HCP)</option>
+                            <option value="ecc">End Centered (Base)</option>
+                        </select>
+                    </div>
+
+                    <div class="bg-black/20 rounded-xl p-4 border border-white/5 flex items-center justify-between group hover:bg-black/30 transition">
+                        <span class="text-xs text-slate-300 font-medium">Space Filling Model</span>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="check-spacefill" class="sr-only peer" onchange="updateStructure()">
+                            <div class="w-10 h-6 bg-slate-700/50 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-500 shadow-inner"></div>
+                        </label>
+                    </div>
+
+                    <!-- Miller Indices -->
+                    <div class="bg-black/20 p-4 rounded-xl border border-white/5 space-y-4">
+                        <div class="flex justify-between items-center border-b border-white/5 pb-2">
+                             <h3 class="text-[10px] font-bold text-pink-400 uppercase tracking-wide">Miller Indices (hkl)</h3>
+                             <div class="flex items-center gap-2">
+                                <span class="text-[10px] uppercase font-bold text-slate-500">Visible</span>
+                                <input type="checkbox" id="check-plane" onchange="updateStructure()" class="form-checkbox text-pink-500 rounded border-slate-600">
+                             </div>
+                        </div>
+                       
+                        <div class="flex space-x-2">
+                            <input type="number" id="plane-h" value="1" min="0" max="3" onchange="updateStructure()" class="flex-1 bg-slate-900 border border-white/10 rounded-lg p-2 text-center text-sm font-mono focus:border-pink-500 focus:ring-1 focus:ring-pink-500 focus:outline-none transition-all" placeholder="h">
+                            <input type="number" id="plane-k" value="1" min="0" max="3" onchange="updateStructure()" class="flex-1 bg-slate-900 border border-white/10 rounded-lg p-2 text-center text-sm font-mono focus:border-pink-500 focus:ring-1 focus:ring-pink-500 focus:outline-none transition-all" placeholder="k">
+                            <input type="number" id="plane-l" value="1" min="0" max="3" onchange="updateStructure()" class="flex-1 bg-slate-900 border border-white/10 rounded-lg p-2 text-center text-sm font-mono focus:border-pink-500 focus:ring-1 focus:ring-pink-500 focus:outline-none transition-all" placeholder="l">
+                        </div>
+                    </div>
+
+                    <div id="info-panel" class="text-xs text-slate-300 bg-slate-800/80 p-4 rounded-xl border border-white/5 shadow-lg min-h-[60px] flex flex-col justify-center">
+                        <!-- Dynamic Info -->
+                    </div>
+                </div>
+
+                <!-- MODE: RECIPROCAL LATTICE -->
+                <div id="mode-reciprocal" class="space-y-6 hidden animate-fade-in">
+                    <h2 class="text-[10px] uppercase tracking-widest text-amber-400 font-bold border-b border-white/5 pb-2">Reciprocal Space (k-space)</h2>
+                    
+                    <div class="bg-black/20 p-4 rounded-xl border border-white/5">
+                        <h3 class="text-[10px] uppercase font-bold text-slate-500 mb-3">Calculated Basis Vectors</h3>
+                        <div class="space-y-2 font-mono text-[10px] text-slate-300">
+                            <div class="flex flex-col mb-2 p-2 bg-black/20 rounded">
+                                <span class="text-amber-400 font-bold mb-1">a* = (b × c) / V</span>
+                                <span id="val-ra" class="opacity-80"></span>
+                            </div>
+                            <div class="flex flex-col mb-2 p-2 bg-black/20 rounded">
+                                <span class="text-amber-400 font-bold mb-1">b* = (c × a) / V</span>
+                                <span id="val-rb" class="opacity-80"></span>
+                            </div>
+                            <div class="flex flex-col p-2 bg-black/20 rounded">
+                                <span class="text-amber-400 font-bold mb-1">c* = (a × b) / V</span>
+                                <span id="val-rc" class="opacity-80"></span>
+                            </div>
+                        </div>
+                        <div class="mt-3 pt-3 border-t border-white/5 space-y-1">
+                             <div class="flex justify-between text-[10px]"><span class="text-slate-500">Vol (Real):</span> <span id="val-vol-real" class="text-sky-300 font-mono"></span></div>
+                             <div class="flex justify-between text-[10px]"><span class="text-slate-500">Vol (Recip):</span> <span id="val-vol-recip" class="text-amber-300 font-mono"></span></div>
+                        </div>
+                    </div>
+
+                     <!-- Plane-Vector Relation Analysis -->
+                     <div class="bg-fuchsia-900/10 p-4 rounded-xl border border-fuchsia-500/20">
+                        <h3 class="text-[10px] uppercase font-bold text-fuchsia-400 mb-2">Reciprocal Vector Analysis</h3>
+                        <p class="text-[9px] text-slate-400 mb-3">Select (hkl) to visualize the normal vector <strong>g</strong>.</p>
+                        
+                        <div class="flex space-x-2 mb-3">
+                            <input type="number" id="recip-h" value="1" min="0" max="3" onchange="updateReciprocalLattice()" class="w-full bg-slate-900 border border-white/10 rounded-lg p-1.5 text-center text-xs focus:border-fuchsia-500 outline-none" placeholder="h">
+                            <input type="number" id="recip-k" value="1" min="0" max="3" onchange="updateReciprocalLattice()" class="w-full bg-slate-900 border border-white/10 rounded-lg p-1.5 text-center text-xs focus:border-fuchsia-500 outline-none" placeholder="k">
+                            <input type="number" id="recip-l" value="0" min="0" max="3" onchange="updateReciprocalLattice()" class="w-full bg-slate-900 border border-white/10 rounded-lg p-1.5 text-center text-xs focus:border-fuchsia-500 outline-none" placeholder="l">
+                        </div>
+
+                        <div class="space-y-1 font-mono text-[10px] bg-black/20 p-2 rounded-lg">
+                            <div class="flex justify-between border-b border-white/5 pb-1 mb-1">
+                                <span class="text-slate-400">|g| (Length)</span>
+                                <span id="val-g-len" class="text-fuchsia-300 font-bold"></span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">d (Spacing)</span>
+                                <span id="val-d-space" class="text-cyan-300 font-bold"></span>
+                            </div>
+                        </div>
+                        <div class="text-[9px] text-center text-slate-500 mt-2 italic opacity-70">
+                                Relation: d = 1 / |g|
+                        </div>
+                    </div>
+
+                    <div class="bg-black/20 p-4 rounded-xl border border-white/5">
+                        <h3 class="text-[10px] uppercase font-bold text-slate-500 mb-3">Visualization Control</h3>
+                        <div class="space-y-3">
+                            <label class="flex items-center justify-between cursor-pointer group">
+                                <span class="text-xs text-slate-300 group-hover:text-white transition">Show Real Lattice (Ghost)</span>
+                                <input type="checkbox" id="check-show-real" onchange="updateReciprocalLattice()" checked class="form-checkbox text-sky-500 rounded border-slate-600 bg-slate-900">
+                            </label>
+                            <label class="flex items-center justify-between cursor-pointer group">
+                                <span class="text-xs text-slate-300 group-hover:text-white transition">Show Reciprocal Grid</span>
+                                <input type="checkbox" id="check-recip-grid" onchange="updateReciprocalLattice()" checked class="form-checkbox text-amber-500 rounded border-slate-600 bg-slate-900">
+                            </label>
+                             <div class="pt-2">
+                                 <div class="flex justify-between items-center mb-2">
+                                     <span class="text-xs text-slate-300 block">Visual Scale</span>
+                                     <span class="text-[10px] text-slate-500 bg-slate-800 px-1 rounded">Adjust Size</span>
+                                 </div>
+                                 <input type="range" min="0.5" max="5" step="0.1" value="2" id="recip-scale" oninput="updateReciprocalLattice()">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MODE: SYMMETRY OPERATIONS -->
+                <div id="mode-symmetry" class="space-y-6 hidden animate-fade-in">
+                    <h2 class="text-[10px] uppercase tracking-widest text-sky-400 font-bold border-b border-white/5 pb-2">Symmetry Explorer</h2>
+                    
+                    <div class="space-y-2">
+                        <label class="block text-xs text-slate-400 font-medium mb-1">Target Structure</label>
+                        <select id="select-structure-sym" onchange="updateStructure()" class="w-full bg-slate-800 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-sky-500 transition-colors cursor-pointer">
+                            <option value="sc">Primitive Cubic (SC)</option>
+                            <option value="bcc">Body Centered Cubic (BCC)</option>
+                            <option value="fcc">Face Centered Cubic (FCC)</option>
+                        </select>
+                        <p class="text-[10px] text-slate-500 italic mb-2 mt-1">Restricted to Cubic systems for O<sub>h</sub> point group operations.</p>
+                    </div>
+
+                    <!-- Toggles -->
+                    <div class="grid gap-4">
+                        <div class="bg-black/20 p-4 rounded-xl border border-white/5 space-y-3">
+                            <div class="flex justify-between items-center mb-1 border-b border-white/5 pb-2">
+                                <h3 class="text-[10px] font-bold text-slate-500 uppercase">Rotation Axes</h3>
+                                <button onclick="toggleAxesSymmetry()" class="text-[10px] bg-slate-700 hover:bg-slate-600 text-white px-2 py-0.5 rounded-md transition shadow-sm">Toggle All</button>
+                            </div>
+                            
+                            <label class="flex items-center justify-between cursor-pointer group">
+                                <span class="text-xs text-slate-300 group-hover:text-yellow-300 transition-colors">3x C<sub>4</sub> Axes (Faces)</span>
+                                <input type="checkbox" id="sym-c4" onchange="updateSymmetry(); updateSciDesc('rot-axes')" class="form-checkbox text-yellow-500 rounded border-slate-600">
+                            </label>
+                            <label class="flex items-center justify-between cursor-pointer group">
+                                <span class="text-xs text-slate-300 group-hover:text-green-300 transition-colors">4x C<sub>3</sub> Axes (Diagonals)</span>
+                                <input type="checkbox" id="sym-c3" onchange="updateSymmetry(); updateSciDesc('rot-axes')" class="form-checkbox text-green-500 rounded border-slate-600">
+                            </label>
+                            <label class="flex items-center justify-between cursor-pointer group">
+                                <span class="text-xs text-slate-300 group-hover:text-blue-300 transition-colors">6x C<sub>2</sub> Axes (Edges)</span>
+                                <input type="checkbox" id="sym-c2" onchange="updateSymmetry(); updateSciDesc('rot-axes')" class="form-checkbox text-blue-500 rounded border-slate-600">
+                            </label>
+                        </div>
+
+                        <div class="bg-black/20 p-4 rounded-xl border border-white/5 space-y-3">
+                            <div class="flex justify-between items-center mb-1 border-b border-white/5 pb-2">
+                                <h3 class="text-[10px] font-bold text-slate-500 uppercase">Planes & Inversion</h3>
+                                <button onclick="togglePlanesSymmetry()" class="text-[10px] bg-slate-700 hover:bg-slate-600 text-white px-2 py-0.5 rounded-md transition shadow-sm">Toggle All</button>
+                            </div>
+
+                             <label class="flex items-center justify-between cursor-pointer group">
+                                <span class="text-xs text-slate-300 group-hover:text-cyan-300 transition-colors">3x Axial Planes (σ<sub>h</sub>)</span>
+                                <input type="checkbox" id="sym-planes-axial" onchange="updateSymmetry(); updateSciDesc('mirror-planes')" class="form-checkbox text-cyan-500 rounded border-slate-600">
+                            </label>
+                            <label class="flex items-center justify-between cursor-pointer group">
+                                <span class="text-xs text-slate-300 group-hover:text-pink-300 transition-colors">6x Diagonal Planes (σ<sub>d</sub>)</span>
+                                <input type="checkbox" id="sym-planes-diag" onchange="updateSymmetry(); updateSciDesc('mirror-planes')" class="form-checkbox text-pink-500 rounded border-slate-600">
+                            </label>
+                             <label class="flex items-center justify-between cursor-pointer group">
+                                <span class="text-xs text-slate-300 group-hover:text-red-300 transition-colors">Inversion Center (i)</span>
+                                <input type="checkbox" id="sym-inv" onchange="updateSymmetry(); updateSciDesc('inv-center')" class="form-checkbox text-red-500 rounded border-slate-600">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="bg-sky-900/10 p-4 rounded-xl border border-sky-500/20 space-y-3">
+                        <label class="block text-xs text-sky-400 font-bold uppercase">Apply Operation</label>
+                        <div class="flex space-x-2">
+                            <!-- Added onchange handler for dynamic description -->
+                            <select id="select-op" onchange="updateSciDesc('symmetry')" class="flex-1 bg-slate-900 border border-white/10 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-sky-500">
+                                <optgroup label="Proper Rotations (Cₙ)">
+                                    <option value="c4z">C₄ (90°) Z-Axis</option>
+                                    <option value="c3d">C₃ (120°) Body-Diag</option>
+                                    <option value="c2e">C₂ (180°) Edge</option>
+                                    <option value="c6z">C₆ (60°) Z-Axis</option>
+                                </optgroup>
+                                <optgroup label="Compound (Improper/Roto-inv)">
+                                    <option value="s4z">S₄ (90° Rot + Refl Z)</option>
+                                    <option value="s6z">S₆ (60° Rot + Refl Z)</option>
+                                    <option value="bar3">3̅ (120° Rot + Inv)</option>
+                                    <option value="bar4z">4̅ (90° Rot + Inv)</option>
+                                    <option value="bar6z">6̅ (60° Rot + Inv)</option>
+                                </optgroup>
+                                <optgroup label="Point Operations">
+                                    <option value="inv">Inversion (i)</option>
+                                </optgroup>
+                            </select>
+                            <button onclick="animateSymmetry()" class="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold rounded-lg shadow-lg hover:shadow-sky-500/20 transform hover:translate-y-px transition-all duration-200">
+                                PLAY
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-black/20 p-4 rounded-xl border border-white/5 space-y-3">
+                        <label class="block text-xs text-slate-400 font-bold uppercase">Lattice Context</label>
+                        
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-slate-300">Show 3x3x3 Supercell</span>
+                            <input type="checkbox" id="check-supercell" onchange="toggleSupercell()" class="form-checkbox text-emerald-500 rounded border-slate-600 bg-slate-900">
+                        </div>
+
+                        <div class="pt-3 border-t border-white/5">
+                            <div class="flex space-x-2">
+                                <select id="select-trans" class="flex-1 bg-slate-900 border border-white/10 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                                    <option value="a">Along Vector a [100]</option>
+                                    <option value="b">Along Vector b [010]</option>
+                                    <option value="c">Along Vector c [001]</option>
+                                </select>
+                                <button onclick="animateTranslation()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg shadow-md hover:shadow-emerald-500/20 transition-all">
+                                    MOVE
+                                </button>
+                                <button onclick="clearTranslations()" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-lg shadow-md transition-all" title="Clear Translations">
+                                    ↺
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MODE: DEFECTS -->
+                <div id="mode-defects" class="space-y-6 hidden animate-fade-in">
+                    <h2 class="text-[10px] uppercase tracking-widest text-rose-400 font-bold border-b border-white/5 pb-2">Crystal Imperfections</h2>
+                    
+                    <div class="space-y-3">
+                        <label class="block text-xs text-slate-400 font-medium mb-1">Defect Type</label>
+                        <select id="select-defect" onchange="updateDefects()" class="w-full bg-slate-800 border border-white/10 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-rose-500 transition-colors cursor-pointer">
+                            <optgroup label="0D: Point Defects">
+                                <option value="vacancy">Vacancy</option>
+                                <option value="interstitial">Interstitial (Self)</option>
+                                <option value="substitutional">Substitutional Impurity</option>
+                                <option value="frenkel">Frenkel Pair</option>
+                                <option value="schottky">Schottky Defect</option>
+                            </optgroup>
+                            <optgroup label="1D: Line Defects (Dislocations)">
+                                <option value="edge">Edge Dislocation</option>
+                                <option value="screw">Screw Dislocation</option>
+                            </optgroup>
+                            <optgroup label="2D: Planar Defects">
+                                <option value="grain">Grain Boundary (Tilt)</option>
+                            </optgroup>
+                            <optgroup label="Failure Mechanisms">
+                                <option value="creep">Creep (GB Cavitation)</option>
+                                <option value="fatigue">Fatigue (Cyclic Crack)</option>
+                            </optgroup>
+                        </select>
+                        
+                        <!-- Simulation Button -->
+                        <button onclick="playDefectFormation()" class="w-full bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white text-xs font-bold py-3 rounded-xl shadow-lg shadow-rose-900/20 transition-all transform hover:scale-[1.02] flex items-center justify-center space-x-2 border border-white/10">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <span>SIMULATE FORMATION</span>
+                        </button>
+                    </div>
+
+                    <div id="defect-info" class="bg-rose-900/10 p-5 rounded-xl border border-rose-500/20 min-h-[100px] text-sm text-slate-300">
+                        <!-- Dynamic Content populated by JS -->
+                    </div>
+
+                    <div class="bg-black/20 p-4 rounded-xl border border-white/5">
+                         <h3 class="text-[10px] uppercase font-bold text-slate-500 mb-3">Visualization Settings</h3>
+                         <div class="space-y-4">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-slate-300">Show Stress Field</span>
+                                <input type="checkbox" id="check-defect-stress" onchange="updateDefects()" class="form-checkbox text-rose-500 rounded border-slate-600 bg-slate-900">
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-slate-300">Highlight Location</span>
+                                <input type="checkbox" id="check-defect-marker" onchange="updateDefects()" checked class="form-checkbox text-yellow-400 rounded border-slate-600 bg-slate-900">
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs text-slate-300">Lattice Transparency</span>
+                                    <span class="text-[10px] text-slate-500">Opacity</span>
+                                </div>
+                                <input type="range" min="0.1" max="1" step="0.1" value="1" id="defect-opacity" oninput="updateDefects()">
+                            </div>
+                         </div>
+                    </div>
+                </div>
+
+                <!-- MODE: APPEARANCE -->
+                <div id="mode-appearance" class="space-y-6 hidden animate-fade-in">
+                    <h2 class="text-[10px] uppercase tracking-widest text-pink-400 font-bold border-b border-white/5 pb-2">Appearance Settings</h2>
+                    
+                    <div class="space-y-5">
+                        <div class="bg-black/20 p-4 rounded-xl border border-white/5">
+                            <h3 class="text-[10px] uppercase font-bold text-slate-500 mb-3">Environment</h3>
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs text-slate-300">Background Color</span>
+                                <div class="flex items-center space-x-3">
+                                    <button onclick="resetBackground()" class="text-[10px] bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition">Gradient</button>
+                                    <div class="relative group">
+                                        <input type="color" id="bg-picker" value="#0f172a" oninput="updateAppearance()">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-black/20 p-4 rounded-xl border border-white/5">
+                            <h3 class="text-[10px] uppercase font-bold text-slate-500 mb-3">Atoms</h3>
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs text-slate-300">Atom Base Color</span>
+                                <input type="color" id="atom-picker" value="#60a5fa" oninput="updateAppearance()">
+                            </div>
+                        </div>
+
+                        <div class="bg-black/20 p-4 rounded-xl border border-white/5">
+                            <h3 class="text-[10px] uppercase font-bold text-slate-500 mb-3">Lattice Wireframe</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-300 mb-2">
+                                        <span>Bond Thickness</span>
+                                    </div>
+                                    <input type="range" min="0.005" max="0.08" step="0.005" value="0.01" id="line-thickness" oninput="updateLatticeThickness()">
+                                </div>
+                                <div class="flex items-center justify-between pt-2 border-t border-white/5">
+                                    <span class="text-xs text-slate-300">Show Orientation Axes</span>
+                                    <input type="checkbox" id="check-axes" onchange="toggleAxes()" checked class="form-checkbox text-sky-500 rounded border-slate-600 bg-slate-900">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MODE: CALCULATOR -->
+                <div id="mode-calc" class="space-y-6 hidden animate-fade-in">
+                    <h2 class="text-[10px] uppercase tracking-widest text-sky-400 font-bold border-b border-white/5 pb-2">Material Physics</h2>
+                    
+                    <div class="space-y-5">
+                         <div class="bg-black/20 p-4 rounded-xl border border-white/5">
+                            <h3 class="text-[10px] uppercase font-bold text-slate-500 mb-3">Parameters</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="text-xs text-slate-400 block mb-1.5 font-medium">Molar Mass (g/mol)</label>
+                                    <input type="number" id="calc-M" value="63.5" class="w-full bg-slate-900 border border-white/10 rounded-lg p-2 text-white focus:border-sky-500 outline-none text-sm transition-colors" placeholder="e.g. 63.5 (Cu)">
+                                </div>
+                                <div>
+                                    <label class="text-xs text-slate-400 block mb-1.5 font-medium">Lattice Constant a (Å)</label>
+                                    <input type="number" id="calc-a" value="3.61" step="0.01" class="w-full bg-slate-900 border border-white/10 rounded-lg p-2 text-white focus:border-sky-500 outline-none text-sm transition-colors" placeholder="Angstroms">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-emerald-900/10 p-4 rounded-xl border border-emerald-500/20">
+                            <p class="text-xs font-bold text-emerald-400 mb-2">Calculate Density (ρ)</p>
+                            <div class="flex space-x-2 mb-3">
+                                <select id="calc-n-input" class="w-2/3 bg-slate-900 border border-white/10 rounded-lg p-2 text-xs text-white focus:border-emerald-500 outline-none">
+                                    <option value="1">Primitive (n=1)</option>
+                                    <option value="2">BCC (n=2)</option>
+                                    <option value="4" selected>FCC (n=4)</option>
+                                    <option value="6">HCP (n=6)</option>
+                                </select>
+                                <button onclick="calculateDensity()" class="w-1/3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg p-2 text-xs font-bold transition shadow-md">Solve</button>
+                            </div>
+                            <div id="res-density" class="bg-black/30 rounded-lg p-3 text-center font-mono text-sm text-emerald-300 min-h-[2.5rem] flex items-center justify-center border border-white/5">---</div>
+                        </div>
+
+                        <div class="bg-sky-900/10 p-4 rounded-xl border border-sky-500/20">
+                            <p class="text-xs font-bold text-sky-400 mb-2">Identify Structure</p>
+                            <div class="flex space-x-2 mb-3">
+                                <input type="number" id="calc-rho" value="8.96" step="0.1" class="w-2/3 bg-slate-900 border border-white/10 rounded-lg p-2 text-white text-sm focus:border-sky-500 outline-none" placeholder="Density g/cm³">
+                                <button onclick="calculateN()" class="w-1/3 bg-sky-600 hover:bg-sky-500 text-white rounded-lg p-2 text-xs font-bold transition shadow-md">Solve</button>
+                            </div>
+                            <div id="res-structure" class="bg-black/30 rounded-lg p-3 text-center font-mono text-sm text-sky-300 min-h-[2.5rem] flex items-center justify-center border border-white/5">---</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Right Controls: Zoom & Orientation -->
+            <div class="absolute bottom-6 right-6 pointer-events-none z-40 flex flex-col items-end space-y-4">
+                
+                <!-- NEW: Scientific Description Panel -->
+                <div id="sci-panel" class="bg-slate-900/90 backdrop-blur-xl border border-white/10 p-4 rounded-2xl shadow-2xl max-w-[200px] transition-all duration-300 pointer-events-auto text-right">
+                    <h3 id="sci-title" class="text-[10px] uppercase font-bold text-sky-400 mb-1 border-b border-white/10 pb-1">Scientific Context</h3>
+                    <p id="sci-desc" class="text-[10px] text-slate-300 leading-relaxed font-medium">
+                        Initializing simulation context...
+                    </p>
+                </div>
+
+                <!-- Floating Zoom Control (Blended) -->
+                <div class="pointer-events-auto bg-black/10 backdrop-blur-sm border border-white/5 p-1 rounded-full shadow-sm flex items-center gap-1 transition-all duration-300 hover:bg-slate-900/80 hover:shadow-xl hover:border-white/20 group">
+                     <button onclick="adjustZoom(-1)" class="w-7 h-7 flex items-center justify-center rounded-full text-white/30 group-hover:text-white hover:bg-white/10 transition-all" title="Zoom Out">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
+                     </button>
+                     <div class="px-1">
+                        <input type="range" id="zoom-slider-bottom" min="0" max="100" value="81" class="w-20 h-1 rounded-full accent-white/50 group-hover:accent-sky-400 cursor-pointer opacity-30 group-hover:opacity-100 transition-all" oninput="setZoom(this.value)">
+                     </div>
+                     <button onclick="adjustZoom(1)" class="w-7 h-7 flex items-center justify-center rounded-full text-white/30 group-hover:text-white hover:bg-white/10 transition-all" title="Zoom In">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                     </button>
+                </div>
+
+                <!-- Orientation Legend (Readable) -->
+                <div class="bg-black/40 backdrop-blur-md border border-white/10 p-3 rounded-xl shadow-lg min-w-[120px] transition-all duration-300 hover:bg-slate-900/90 hover:border-white/20">
+                     <div class="text-[10px] uppercase font-extrabold text-white/90 mb-2 border-b border-white/10 pb-1 tracking-wider">Orientation</div>
+                     <div class="flex items-center space-x-2 mb-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]"></span> 
+                        <span class="text-xs text-white font-bold font-mono text-shadow-sm">X [100]</span>
+                     </div>
+                     <div class="flex items-center space-x-2 mb-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)]"></span> 
+                        <span class="text-xs text-white font-bold font-mono text-shadow-sm">Y [010]</span>
+                     </div>
+                     <div class="flex items-center space-x-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.8)]"></span> 
+                        <span class="text-xs text-white font-bold font-mono text-shadow-sm">Z [001]</span>
+                     </div>
+                </div>
+                
+                <div class="text-[9px] text-white/40 font-semibold tracking-wide bg-black/20 px-3 py-1 rounded-full backdrop-blur-sm border border-white/5 hover:bg-black/40 hover:text-white transition-all">
+                    Left Click: Orbit • Scroll: Zoom • Right Click: Pan
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- 3D Scene Setup ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        // Background handled by CSS
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(6, 5, 8); 
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.physicallyCorrectLights = true;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.0;
+        container.appendChild(renderer.domElement);
+
+        // --- Lighting (Cinematic) ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.3); // Softer ambient
+        scene.add(ambientLight);
+        
+        // Key Light
+        const mainLight = new THREE.SpotLight(0xffffff, 10);
+        mainLight.position.set(10, 15, 10);
+        mainLight.angle = Math.PI / 4;
+        mainLight.penumbra = 0.5;
+        mainLight.castShadow = true;
+        mainLight.shadow.mapSize.width = 2048;
+        mainLight.shadow.mapSize.height = 2048;
+        mainLight.shadow.bias = -0.0001;
+        scene.add(mainLight);
+
+        // Fill Light (Cool)
+        const fillLight = new THREE.PointLight(0x38bdf8, 2);
+        fillLight.position.set(-8, 2, -8);
+        scene.add(fillLight);
+
+        // Rim Light (Warm/Accent)
+        const rimLight = new THREE.SpotLight(0xd946ef, 5); // Pinkish rim
+        rimLight.position.set(0, 5, -10);
+        rimLight.lookAt(0,0,0);
+        scene.add(rimLight);
+
+        // Grid (Subtle)
+        const gridHelper = new THREE.GridHelper(30, 30, 0x334155, 0x1e293b);
+        gridHelper.position.y = -3.5;
+        gridHelper.material.opacity = 0.2;
+        gridHelper.material.transparent = true;
+        scene.add(gridHelper);
+
+        // Controls
+        let isDragging = false;
+        let isPanning = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        let theta = Math.PI / 4;
+        let phi = Math.PI / 3;
+        let radius = 10;
+        let target = new THREE.Vector3(0, 0, 0);
+
+        // Auto-rotation
+        let autoRotate = true;
+        
+        const updateCamera = () => {
+            const x = radius * Math.sin(phi) * Math.cos(theta);
+            const y = radius * Math.cos(phi);
+            const z = radius * Math.sin(phi) * Math.sin(theta);
+            camera.position.copy(target).add(new THREE.Vector3(x, y, z));
+            camera.lookAt(target);
+        };
+        updateCamera();
+
+        // --- ZOOM LOGIC ---
+        // Mapping: 0% = Radius 40 (Far), 100% = Radius 3 (Close)
+        function setZoom(val) {
+            const minR = 3;
+            const maxR = 40;
+            const range = maxR - minR;
+            // Invert logic so Right is Zoom In (smaller radius)
+            radius = maxR - (val / 100 * range);
+            updateCamera();
+            
+            // Sync both sliders
+            const topSlider = document.getElementById('zoom-slider');
+            const bottomSlider = document.getElementById('zoom-slider-bottom');
+            if(topSlider) topSlider.value = val;
+            if(bottomSlider) bottomSlider.value = val;
+        }
+
+        function adjustZoom(dir) {
+            const slider = document.getElementById('zoom-slider-bottom');
+            let val = parseFloat(slider.value);
+            val += dir * 10; // Step size
+            val = Math.max(0, Math.min(100, val));
+            slider.value = val;
+            setZoom(val);
+        }
+
+        function syncZoomSlider() {
+            const minR = 3;
+            const maxR = 40;
+            const range = maxR - minR;
+            let val = ((maxR - radius) / range) * 100;
+            val = Math.max(0, Math.min(100, val));
+            
+            const topSlider = document.getElementById('zoom-slider');
+            const bottomSlider = document.getElementById('zoom-slider-bottom');
+            if(topSlider) topSlider.value = val;
+            if(bottomSlider) bottomSlider.value = val;
+        }
+
+        function resetCamera() {
+            radius = 10;
+            theta = Math.PI / 4;
+            phi = Math.PI / 3;
+            target.set(0,0,0);
+            updateCamera();
+            syncZoomSlider();
+        }
+
+        container.addEventListener('mousedown', (e) => {
+            autoRotate = false; // Stop auto rotate on interaction
+            if (e.button === 2) isPanning = true;
+            else isDragging = true;
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+        container.addEventListener('contextmenu', e => e.preventDefault());
+        document.addEventListener('mouseup', () => { isDragging = false; isPanning = false; });
+        container.addEventListener('mousemove', (e) => {
+            const deltaX = e.clientX - previousMousePosition.x;
+            const deltaY = e.clientY - previousMousePosition.y;
+
+            if (isDragging) {
+                theta -= deltaX * 0.005;
+                phi -= deltaY * 0.005;
+                phi = Math.max(0.1, Math.min(Math.PI - 0.1, phi));
+            } else if (isPanning) {
+                const right = new THREE.Vector3().crossVectors(camera.up, camera.position.clone().sub(target).normalize()).normalize();
+                const up = new THREE.Vector3().crossVectors(camera.position.clone().sub(target).normalize(), right).normalize();
+                target.add(right.multiplyScalar(-deltaX * 0.02));
+                target.add(up.multiplyScalar(deltaY * 0.02));
+            }
+            
+            if(isDragging || isPanning) {
+                updateCamera();
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            }
+        });
+        container.addEventListener('wheel', (e) => {
+            radius += e.deltaY * 0.005;
+            radius = Math.max(3, Math.min(40, radius));
+            updateCamera();
+            syncZoomSlider();
+        });
+
+        // --- SCENE OBJECTS ---
+
+        const crystalGroup = new THREE.Group(); 
+        const latticeGroup = new THREE.Group();
+        const atomGroup = new THREE.Group();
+        const planeGroup = new THREE.Group();
+        const symGroup = new THREE.Group(); 
+        const axesGroup = new THREE.Group(); 
+        const translationGroup = new THREE.Group(); 
+        const reciprocalGroup = new THREE.Group();
+        const defectsGroup = new THREE.Group();
+        
+        crystalGroup.add(latticeGroup);
+        crystalGroup.add(atomGroup);
+        crystalGroup.add(planeGroup);
+        crystalGroup.add(translationGroup); 
+        crystalGroup.add(reciprocalGroup);
+        crystalGroup.add(defectsGroup);
+        
+        scene.add(crystalGroup);
+        crystalGroup.add(symGroup); 
+        crystalGroup.add(axesGroup); // Axes rotate with crystal
+
+        // Config
+        let config = {
+            lineThickness: 0.01,
+            atomColor: 0x60a5fa,
+            showAxes: true 
+        };
+        
+        let currentBasis = {
+            a: new THREE.Vector3(1,0,0),
+            b: new THREE.Vector3(0,1,0),
+            c: new THREE.Vector3(0,0,1)
+        };
+
+        // Materials (Aesthetic)
+        const lineMaterial = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.3, roughness: 0.4 });
+        
+        // Reciprocal Materials
+        const recipLineMat = new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.6 });
+        const recipAxisMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.5 });
+        const recipPointMat = new THREE.PointsMaterial({ color: 0xfcd34d, size: 0.15 });
+
+        // Frosted Glass + Metal Atom
+        const atomMaterialStandard = new THREE.MeshPhysicalMaterial({ 
+            color: config.atomColor, 
+            metalness: 0.1,
+            roughness: 0.2,
+            transmission: 0.2,
+            thickness: 1.0,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.1,
+        });
+        
+        const atomMaterialHighlight = new THREE.MeshPhysicalMaterial({ 
+            color: 0xf472b6, // Pink
+            metalness: 0.1,
+            roughness: 0.2,
+            transmission: 0.1,
+            clearcoat: 1.0,
+        });
+        
+        const atomMaterialHCP = new THREE.MeshPhysicalMaterial({ 
+            color: 0x4ade80, // Green
+            metalness: 0.1,
+            roughness: 0.2,
+            transmission: 0.1,
+            clearcoat: 1.0,
+        });
+
+        // Visible, Reflective Glass Plane
+        const planeMaterial = new THREE.MeshPhysicalMaterial({
+            color: 0xff0080,          
+            emissive: 0x660033,       
+            emissiveIntensity: 0.4,
+            side: THREE.DoubleSide, 
+            transparent: true, 
+            opacity: 0.5,             
+            metalness: 0.1,           
+            roughness: 0.05,          
+            clearcoat: 1.0,           
+            clearcoatRoughness: 0.05
+        });
+
+        // Symmetry Materials
+        const axisMatC4 = new THREE.LineBasicMaterial({ color: 0xfacc15, linewidth: 2 }); 
+        const axisMatC3 = new THREE.LineBasicMaterial({ color: 0x4ade80, linewidth: 2 }); 
+        const axisMatC2 = new THREE.LineBasicMaterial({ color: 0x60a5fa, linewidth: 2 }); 
+        
+        const planeMatAxialX = new THREE.MeshPhysicalMaterial({ 
+            color: 0xff3333, emissive: 0x441111, side: THREE.DoubleSide, 
+            transparent: true, opacity: 0.5, depthWrite: false, 
+            metalness: 0.1, roughness: 0.2, clearcoat: 0.5 
+        });
+        const planeMatAxialY = new THREE.MeshPhysicalMaterial({ 
+            color: 0x33ff33, emissive: 0x114411, side: THREE.DoubleSide, 
+            transparent: true, opacity: 0.5, depthWrite: false, 
+            metalness: 0.1, roughness: 0.2, clearcoat: 0.5 
+        });
+        const planeMatAxialZ = new THREE.MeshPhysicalMaterial({ 
+            color: 0x3333ff, emissive: 0x111144, side: THREE.DoubleSide, 
+            transparent: true, opacity: 0.5, depthWrite: false, 
+            metalness: 0.1, roughness: 0.2, clearcoat: 0.5 
+        });
+        
+        const planeMatDiagZ = new THREE.MeshPhysicalMaterial({ 
+            color: 0xffff00, emissive: 0x444400, side: THREE.DoubleSide, 
+            transparent: true, opacity: 0.6, depthWrite: false, 
+            metalness: 0.1, roughness: 0.1, clearcoat: 0.5 
+        });
+        const planeMatDiagY = new THREE.MeshPhysicalMaterial({ 
+            color: 0x00ffff, emissive: 0x004444, side: THREE.DoubleSide, 
+            transparent: true, opacity: 0.6, depthWrite: false, 
+            metalness: 0.1, roughness: 0.1, clearcoat: 0.5 
+        });
+        const planeMatDiagX = new THREE.MeshPhysicalMaterial({ 
+            color: 0xff00ff, emissive: 0x440044, side: THREE.DoubleSide, 
+            transparent: true, opacity: 0.6, depthWrite: false, 
+            metalness: 0.1, roughness: 0.1, clearcoat: 0.5 
+        });
+
+
+        let currentMode = 'systems';
+        let lastActiveVisMode = 'systems';
+        let params = { a: 1, b: 1, c: 1, alpha: 90, beta: 90, gamma: 90 };
+        let isAnimating = false;
+        let showSupercell = false;
+
+        // --- RECIPROCAL LOGIC ---
+        function updateReciprocalLattice() {
+            if (currentMode !== 'reciprocal') return;
+            
+            reciprocalGroup.clear();
+            planeGroup.clear(); // Clear existing planes so we can draw the highlighted one
+            
+            // 1. Math Calculation
+            const vA = currentBasis.a.clone();
+            const vB = currentBasis.b.clone();
+            const vC = currentBasis.c.clone();
+
+            // Volume (Scalar Triple Product)
+            const vCrossA = new THREE.Vector3().crossVectors(vB, vC);
+            const volumeReal = vA.dot(vCrossA);
+
+            // Avoid division by zero
+            if (Math.abs(volumeReal) < 1e-6) return;
+
+            // Reciprocal Vectors (Physics definition usually includes 2*PI, Crystallography doesn't. Using Crystallography definition a* = (b x c)/V)
+            const rA = new THREE.Vector3().crossVectors(vB, vC).divideScalar(volumeReal);
+            const rB = new THREE.Vector3().crossVectors(vC, vA).divideScalar(volumeReal);
+            const rC = new THREE.Vector3().crossVectors(vA, vB).divideScalar(volumeReal);
+            
+            const volumeRecip = rA.dot(new THREE.Vector3().crossVectors(rB, rC));
+
+            // 2. Display Math
+            const fmt = (v) => `[${v.x.toFixed(2)}, ${v.y.toFixed(2)}, ${v.z.toFixed(2)}]`;
+            document.getElementById('val-ra').innerText = fmt(rA);
+            document.getElementById('val-rb').innerText = fmt(rB);
+            document.getElementById('val-rc').innerText = fmt(rC);
+            document.getElementById('val-vol-real').innerText = volumeReal.toFixed(3) + " Å³";
+            document.getElementById('val-vol-recip').innerText = volumeRecip.toFixed(3) + " Å⁻³";
+
+            // 3. Visualization
+            const showReal = document.getElementById('check-show-real').checked;
+            const showGrid = document.getElementById('check-recip-grid').checked;
+            const scale = parseFloat(document.getElementById('recip-scale').value);
+
+            // Ghost Real Lattice
+            latticeGroup.visible = showReal;
+            atomGroup.visible = showReal;
+            if(showReal) {
+                latticeGroup.children.forEach(c => { if(c.material) { c.material.opacity = 0.1; c.material.transparent = true; }});
+                atomGroup.children.forEach(c => { if(c.material) { c.material.opacity = 0.1; c.material.transparent = true; }});
+            }
+
+            // Draw Reciprocal Basis (Scaled for visibility)
+            const origin = new THREE.Vector3(0,0,0);
+            const drawRA = rA.clone().multiplyScalar(scale);
+            const drawRB = rB.clone().multiplyScalar(scale);
+            const drawRC = rC.clone().multiplyScalar(scale);
+
+            function drawArrow(end, label, color = 0xf59e0b) {
+                const dir = end.clone().normalize();
+                const len = end.length();
+                if(len < 0.01) return;
+                const arrow = new THREE.ArrowHelper(dir, origin, len, color, 0.2 * scale, 0.1 * scale);
+                reciprocalGroup.add(arrow);
+            }
+            drawArrow(drawRA, "a*");
+            drawArrow(drawRB, "b*");
+            drawArrow(drawRC, "c*");
+
+            // Draw Reciprocal Grid Points
+            if(showGrid) {
+                const points = [];
+                const limit = 2; // 2x2x2 grid
+                for(let h = -limit; h <= limit; h++) {
+                    for(let k = -limit; k <= limit; k++) {
+                        for(let l = -limit; l <= limit; l++) {
+                            if(h===0 && k===0 && l===0) continue;
+                            const p = new THREE.Vector3()
+                                .addScaledVector(drawRA, h)
+                                .addScaledVector(drawRB, k)
+                                .addScaledVector(drawRC, l);
+                            points.push(p.x, p.y, p.z);
+                        }
+                    }
+                }
+                const geom = new THREE.BufferGeometry();
+                geom.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+                reciprocalGroup.add(new THREE.Points(geom, recipPointMat));
+            }
+
+            // NEW: Highlighted Vector (g) & Planes
+            const h = parseFloat(document.getElementById('recip-h').value) || 0;
+            const k = parseFloat(document.getElementById('recip-k').value) || 0;
+            const l = parseFloat(document.getElementById('recip-l').value) || 0;
+
+            if (h !== 0 || k !== 0 || l !== 0) {
+                // Vector g = h*a* + k*b* + l*c*
+                const gVec = new THREE.Vector3()
+                    .addScaledVector(rA, h)
+                    .addScaledVector(rB, k)
+                    .addScaledVector(rC, l);
+                
+                const gLen = gVec.length();
+                const dSpacing = 1 / gLen;
+
+                // Visual Vector g (Scaled)
+                const gDraw = gVec.clone().multiplyScalar(scale);
+                drawArrow(gDraw, "g", 0xd946ef); // Magenta for g vector
+
+                // Update Info Panel
+                document.getElementById('val-g-len').innerText = gLen.toFixed(3) + " Å⁻¹";
+                document.getElementById('val-d-space').innerText = dSpacing.toFixed(3) + " Å";
+
+                // Draw Real Space Planes (Cyan) perpendicular to g
+                // We draw 3 parallel planes centered around origin
+                const planeMatGhost = new THREE.MeshPhysicalMaterial({
+                    color: 0x06b6d4, // Cyan
+                    side: THREE.DoubleSide, 
+                    transparent: true, 
+                    opacity: 0.3,
+                    metalness: 0.1, roughness: 0.1, depthWrite: false
+                });
+
+                const centerOffset = vA.clone().add(vB).add(vC).multiplyScalar(0.5);
+                
+                const basePlane = createPlaneGeometry(h, k, l, vA, vB, vC);
+                if(basePlane) {
+                     basePlane.position.sub(centerOffset);
+                     basePlane.material = planeMatGhost;
+                     
+                     const normalDir = gVec.clone().normalize();
+                     const shift = normalDir.multiplyScalar(dSpacing); // Shift by d
+
+                     const p0 = basePlane.clone();
+                     reciprocalGroup.add(p0);
+
+                     const pMinus = basePlane.clone();
+                     pMinus.position.sub(shift);
+                     reciprocalGroup.add(pMinus);
+                }
+            } else {
+                 document.getElementById('val-g-len').innerText = "-";
+                 document.getElementById('val-d-space').innerText = "-";
+            }
+        }
+
+        // --- AXES HELPER ---
+        function createAxisArrow(color, direction) {
+            const length = 3.5; 
+            const radius = 0.005; // Thin
+            const headLength = 0.25; 
+            const headWidth = 0.04; 
+
+            const material = new THREE.MeshPhysicalMaterial({ 
+                color: color, 
+                metalness: 0.5, 
+                roughness: 0.1,
+                emissive: color,
+                emissiveIntensity: 0.3
+            });
+
+            // Shaft
+            const shaftGeo = new THREE.CylinderGeometry(radius, radius, length - headLength, 12); 
+            const shaft = new THREE.Mesh(shaftGeo, material);
+            shaft.position.y = (length - headLength) / 2;
+
+            // Head
+            const headGeo = new THREE.ConeGeometry(headWidth, headLength, 16);
+            const head = new THREE.Mesh(headGeo, material);
+            head.position.y = length - headLength / 2;
+
+            const arrow = new THREE.Group();
+            arrow.add(shaft);
+            arrow.add(head);
+
+            if (direction === 'x') arrow.rotation.z = -Math.PI / 2;
+            else if (direction === 'z') arrow.rotation.x = Math.PI / 2;
+            
+            return arrow;
+        }
+
+        function initAxes() {
+            axesGroup.clear();
+            if (!config.showAxes) return;
+
+            axesGroup.add(createAxisArrow(0xff3333, 'x'));
+            axesGroup.add(createAxisArrow(0x33ff33, 'y'));
+            axesGroup.add(createAxisArrow(0x3333ff, 'z'));
+
+            const origin = new THREE.Mesh(
+                new THREE.SphereGeometry(0.04, 16, 16),
+                new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.8, roughness: 0.2 })
+            );
+            axesGroup.add(origin);
+        }
+
+        function toggleAxes() {
+            config.showAxes = document.getElementById('check-axes').checked;
+            initAxes();
+        }
+
+        // --- APPEARANCE LOGIC ---
+        function updateAppearance() {
+            const bg = document.getElementById('bg-picker').value;
+            const atom = document.getElementById('atom-picker').value;
+            
+            document.body.style.background = bg;
+            atomMaterialStandard.color.set(atom);
+        }
+
+        function resetBackground() {
+            document.body.style.background = 'radial-gradient(circle at 50% 50%, #0f172a 0%, #020617 100%)';
+        }
+
+        function updateLatticeThickness() {
+            config.lineThickness = parseFloat(document.getElementById('line-thickness').value);
+            // Refresh currently viewed style
+            if(lastActiveVisMode === 'systems') updateLattice();
+            else updateStructure();
+        }
+
+        // --- MATH HELPERS ---
+
+        function getLatticeVectors(a, b, c, alpha, beta, gamma) {
+            const aRad = alpha * Math.PI / 180;
+            const bRad = beta * Math.PI / 180;
+            const gRad = gamma * Math.PI / 180;
+            const vA = new THREE.Vector3(a, 0, 0);
+            const vB = new THREE.Vector3(b * Math.cos(gRad), b * Math.sin(gRad), 0);
+            const cx = c * Math.cos(bRad);
+            const cy = c * (Math.cos(aRad) - Math.cos(bRad) * Math.cos(gRad)) / Math.sin(gRad);
+            const cz = Math.sqrt(c*c - cx*cx - cy*cy);
+            const vC = new THREE.Vector3(cx, cy, cz);
+            
+            // Store for translation
+            currentBasis = { a: vA.clone(), b: vB.clone(), c: vC.clone() };
+            
+            return { vA, vB, vC };
+        }
+
+        function createPlaneGeometry(h, k, l, vA, vB, vC) {
+            const p1 = h !== 0 ? vA.clone().multiplyScalar(1/h) : null;
+            const p2 = k !== 0 ? vB.clone().multiplyScalar(1/k) : null;
+            const p3 = l !== 0 ? vC.clone().multiplyScalar(1/l) : null;
+            const points = [];
+            
+            if (h !== 0 && k !== 0 && l !== 0) { points.push(p1, p2, p3); }
+            else if (h !== 0 && k !== 0 && l === 0) { points.push(p1, p2, p2.clone().add(vC), p1.clone().add(vC)); }
+            else if (h !== 0 && k === 0 && l !== 0) { points.push(p1, p1.clone().add(vB), p3.clone().add(vB), p3); }
+            else if (h === 0 && k !== 0 && l !== 0) { points.push(p2, p3, p3.clone().add(vA), p2.clone().add(vA)); }
+            else if (h !== 0 && k === 0 && l === 0) { points.push(p1, p1.clone().add(vB), p1.clone().add(vB).add(vC), p1.clone().add(vC)); }
+            else if (h === 0 && k !== 0 && l === 0) { points.push(p2, p2.clone().add(vA), p2.clone().add(vA).add(vC), p2.clone().add(vC)); }
+            else if (h === 0 && k === 0 && l !== 0) { points.push(p3, p3.clone().add(vA), p3.clone().add(vA).add(vB), p3.clone().add(vB)); }
+
+            if (points.length >= 3) {
+                const geometry = new THREE.BufferGeometry();
+                const vertices = [];
+                const v0 = points[0];
+                for (let i = 1; i < points.length - 1; i++) {
+                    vertices.push(v0.x, v0.y, v0.z);
+                    vertices.push(points[i].x, points[i].y, points[i].z);
+                    vertices.push(points[i+1].x, points[i+1].y, points[i+1].z);
+                }
+                geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+                geometry.computeVertexNormals();
+                return new THREE.Mesh(geometry, planeMaterial);
+            }
+            return null;
+        }
+
+        // Helper to create cylinder edge
+        function createEdge(p1, p2) {
+            const dist = p1.distanceTo(p2);
+            const geo = new THREE.CylinderGeometry(config.lineThickness, config.lineThickness, dist, 8);
+            const mesh = new THREE.Mesh(geo, lineMaterial);
+            const mid = p1.clone().add(p2).multiplyScalar(0.5);
+            mesh.position.copy(mid);
+            mesh.lookAt(p2);
+            mesh.rotateX(Math.PI/2);
+            return mesh;
+        }
+
+        function drawBox(vA, vB, vC, drawPoints = false) {
+            latticeGroup.clear();
+            const centerOffset = vA.clone().add(vB).add(vC).multiplyScalar(0.5);
+            
+            // Update global basis for translation logic
+            currentBasis = { a: vA.clone(), b: vB.clone(), c: vC.clone() };
+
+            const origin = new THREE.Vector3(0,0,0);
+            const pA = vA.clone(); const pB = vB.clone(); const pC = vC.clone();
+            const pAB = vA.clone().add(vB); const pAC = vA.clone().add(vC); const pBC = vB.clone().add(vC);
+            const pABC = vA.clone().add(vB).add(vC);
+
+            const cornersRaw = [origin, pA, pB, pC, pAB, pAC, pBC, pABC];
+            const corners = cornersRaw.map(p => p.sub(centerOffset));
+            const edgeIndices = [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5], [2, 4], [2, 6], [3, 5], [3, 6], [4, 7], [5, 7], [6, 7]];
+
+            edgeIndices.forEach(edge => {
+                latticeGroup.add(createEdge(corners[edge[0]], corners[edge[1]]));
+            });
+
+            if (drawPoints) {
+                const sphereGeo = new THREE.SphereGeometry(0.12, 32, 32); 
+                corners.forEach(p => {
+                    const m = new THREE.Mesh(sphereGeo, atomMaterialHighlight);
+                    m.position.copy(p);
+                    m.castShadow = true;
+                    m.receiveShadow = true;
+                    latticeGroup.add(m);
+                });
+            }
+            return centerOffset; 
+        }
+
+        function drawHexPrism(a, c) {
+            latticeGroup.clear();
+            const centerOffset = new THREE.Vector3(0, c/2, 0); 
+            
+            currentBasis = { 
+                a: new THREE.Vector3(a * Math.sqrt(3), 0, 0), 
+                b: new THREE.Vector3(a * Math.sqrt(3) * 0.5, 0, a * 1.5), 
+                c: new THREE.Vector3(0, c, 0)
+            };
+
+            const hexPoints = [];
+            for (let i = 0; i < 6; i++) {
+                const angle = (i * 60) * Math.PI / 180;
+                hexPoints.push(new THREE.Vector3(a * Math.cos(angle), 0, a * Math.sin(angle)));
+            }
+            const bottom = hexPoints.map(p => p.clone().sub(centerOffset));
+            const top = hexPoints.map(p => p.clone().add(new THREE.Vector3(0, c, 0)).sub(centerOffset));
+
+            for(let i=0; i<6; i++) {
+                const next = (i+1)%6;
+                latticeGroup.add(createEdge(bottom[i], bottom[next]));
+                latticeGroup.add(createEdge(top[i], top[next]));
+                latticeGroup.add(createEdge(bottom[i], top[i]));
+            }
+            return centerOffset;
+        }
+
+        function spawnAtom(pos, r, colorMat) {
+            const geo = new THREE.SphereGeometry(r, 32, 32); 
+            const atom = new THREE.Mesh(geo, colorMat || atomMaterialStandard);
+            atom.position.copy(pos);
+            atom.castShadow = true;
+            atom.receiveShadow = true;
+            atomGroup.add(atom);
+        }
+
+        // --- UPDATE ROUTINES ---
+
+        function updateLattice() {
+            if (currentMode !== 'systems' && currentMode !== 'appearance') return;
+            params.a = parseFloat(document.getElementById('input-a').value);
+            params.b = parseFloat(document.getElementById('input-b').value);
+            params.c = parseFloat(document.getElementById('input-c').value);
+            params.alpha = parseFloat(document.getElementById('input-alpha').value);
+            params.beta = parseFloat(document.getElementById('input-beta').value);
+            params.gamma = parseFloat(document.getElementById('input-gamma').value);
+            ['a','b','c','alpha','beta','gamma'].forEach(k => document.getElementById('val-'+k).innerText = params[k] + (k.length>1?'°':''));
+
+            const s = 2.0; 
+            const vectors = getLatticeVectors(params.a * s, params.b * s, params.c * s, params.alpha, params.beta, params.gamma);
+            drawBox(vectors.vA, vectors.vB, vectors.vC, true); 
+            atomGroup.clear(); planeGroup.clear(); symGroup.clear();
+        }
+
+        function getPlaneAtomCount(structure, h, k, l) {
+            const sum = Math.abs(h) + Math.abs(k) + Math.abs(l);
+            const max = Math.max(Math.abs(h), Math.abs(k), Math.abs(l));
+            let family = "";
+            if (sum === max && max > 0) family = "100"; 
+            else if (sum === 2*max && max > 0 && Math.abs(h*k*l) === 0) family = "110"; 
+            else if (Math.abs(h) === Math.abs(k) && Math.abs(k) === Math.abs(l) && max > 0) family = "111"; 
+            
+            if (!family) return null;
+
+            if (structure === 'sc') {
+                if (family === "100") return { n: 1, desc: "4 corners × 1/4" };
+                if (family === "110") return { n: 1, desc: "4 corners × 1/4" };
+                if (family === "111") return { n: 0.5, desc: "3 corners × 1/6" };
+            }
+            if (structure === 'bcc') {
+                if (family === "100") return { n: 1, desc: "4 corners × 1/4" };
+                if (family === "110") return { n: 2, desc: "4 corners × 1/4 + 1 center" }; 
+                if (family === "111") return { n: 0.5, desc: "3 corners × 1/6" };
+            }
+            if (structure === 'fcc') {
+                if (family === "100") return { n: 2, desc: "4 corners × 1/4 + 1 face" };
+                if (family === "110") return { n: 2, desc: "4 corners × 1/4 + 2 faces × 1/2" };
+                if (family === "111") return { n: 2, desc: "3 corners × 1/6 + 3 faces × 1/2" }; 
+            }
+            return null;
+        }
+
+        function updateStructure() {
+            if (currentMode !== 'unitcell' && currentMode !== 'symmetry' && currentMode !== 'appearance') return;
+
+            // Determine structure source
+            let structure;
+            const symSelect = document.getElementById('select-structure-sym');
+            const mainSelect = document.getElementById('select-structure');
+
+            if (currentMode === 'symmetry') {
+                structure = symSelect ? symSelect.value : 'sc';
+            } else {
+                structure = mainSelect ? mainSelect.value : 'sc';
+            }
+
+            const spaceFill = document.getElementById('check-spacefill').checked;
+            const showPlane = currentMode === 'unitcell' && document.getElementById('check-plane').checked;
+            const infoPanel = document.getElementById('info-panel');
+            
+            atomGroup.clear(); planeGroup.clear(); 
+            if (currentMode === 'unitcell') symGroup.clear();
+
+            // --- DEFINE POSITION COLORS ---
+            // Clone standard material to preserve physical properties but change color
+            const matCorner = atomMaterialStandard; // Uses user-selected or default Blue
+            
+            const matBody = atomMaterialStandard.clone();
+            matBody.color.setHex(0xf43f5e); // Red (BCC Center)
+            
+            const matFace = atomMaterialStandard.clone();
+            matFace.color.setHex(0x34d399); // Green (FCC Faces / HCP Face Centers)
+            
+            const matHCPMid = atomMaterialStandard.clone();
+            matHCPMid.color.setHex(0xfacc15); // Gold (HCP Interior)
+
+
+            let centerOffset = new THREE.Vector3();
+            let a_len = 3.5; 
+
+            if (structure === 'hcp') {
+                const c_len = a_len * 1.633; 
+                centerOffset = drawHexPrism(a_len, c_len); 
+                
+                let r = a_len / 2;
+                if(spaceFill) r = a_len / 2; 
+                else r = 0.4;
+                const drawR = spaceFill ? r * 0.99 : 0.4;
+
+                if(infoPanel) infoPanel.innerHTML = `<strong class="text-green-400">Hexagonal (HCP)</strong><br>• Packing: ABA<br>• Atoms per Cell: 6<br>• Math: 12×1/6 + 2×1/2 + 3<br>• APF: 0.74`;
+
+                const hexPoints = [];
+                for (let i = 0; i < 6; i++) {
+                    const angle = (i * 60) * Math.PI / 180;
+                    hexPoints.push(new THREE.Vector3(a_len * Math.cos(angle), 0, a_len * Math.sin(angle)));
+                }
+
+                const bottomY = -c_len/2;
+                const topY = c_len/2;
+                const midY = 0;
+
+                // Corners (Blue)
+                hexPoints.forEach(p => {
+                    spawnAtom(new THREE.Vector3(p.x, bottomY, p.z), drawR, matCorner);
+                    spawnAtom(new THREE.Vector3(p.x, topY, p.z), drawR, matCorner);
+                });
+                
+                // Face Centers (Green)
+                spawnAtom(new THREE.Vector3(0, bottomY, 0), drawR, matFace);
+                spawnAtom(new THREE.Vector3(0, topY, 0), drawR, matFace);
+
+                // HCP Mid Layer (Gold)
+                const midPoints = [
+                    new THREE.Vector3(a_len * 0.5, midY, a_len * 0.2886), 
+                    new THREE.Vector3(-a_len * 0.5, midY, a_len * 0.2886),
+                    new THREE.Vector3(0, midY, -a_len * 0.577)
+                ];
+                midPoints.forEach(p => spawnAtom(p, drawR, matHCPMid));
+
+                // NEW: Plane Support for HCP
+                if (showPlane) {
+                    const h = parseInt(document.getElementById('plane-h').value)||0;
+                    const k = parseInt(document.getElementById('plane-k').value)||0;
+                    const l = parseInt(document.getElementById('plane-l').value)||0;
+
+                    // Define HCP Primitive Basis Vectors for Miller Indices (a1, a2, c)
+                    // Origin is at bottom center (0, -c_len/2, 0).
+                    // vA (a1) is along X.
+                    // vB (a2) is at 120 degrees to a1.
+                    // vC (c) is vertical Y.
+                    
+                    const vA = new THREE.Vector3(a_len, 0, 0);
+                    const vB = new THREE.Vector3(a_len * Math.cos(2*Math.PI/3), 0, a_len * Math.sin(2*Math.PI/3)); // 120 deg
+                    const vC = new THREE.Vector3(0, c_len, 0);
+                    
+                    const hcpOriginOffset = new THREE.Vector3(0, c_len/2, 0);
+
+                    const planeMesh = createPlaneGeometry(h, k, l, vA, vB, vC, hcpOriginOffset);
+                    
+                    if (planeMesh) {
+                         planeGroup.add(planeMesh);
+                         // Visual label only for HCP as atom counting is complex with 4-index notation
+                         label += `<div class="mt-2 pt-2 border-t border-white/10">
+                            <span class="text-pink-400 font-bold">Plane (${h} ${k} ${l})</span><br>
+                            <span class="text-[10px] text-slate-400">Basis: a₁, a₂ (120°), c</span>
+                         </div>`;
+                    }
+                }
+
+            } else {
+                const vA = new THREE.Vector3(a_len, 0, 0);
+                const vB = new THREE.Vector3(0, a_len, 0);
+                const vC = new THREE.Vector3(0, 0, a_len);
+                centerOffset = drawBox(vA, vB, vC, false);
+                
+                let r = 0.25; let label = "";
+                if (structure === 'sc') {
+                    if (spaceFill) r = a_len / 2;
+                    label = `<strong class="text-sky-300">Primitive (SC)</strong><br>• Rank (n): 1<br>• Math: 8 corners × 1/8<br>• Radius: r = a/2`;
+                } else if (structure === 'bcc') {
+                    if (spaceFill) r = (Math.sqrt(3) * a_len) / 4;
+                    label = `<strong class="text-sky-300">Body Centered (BCC)</strong><br>• Rank (n): 2<br>• Math: 8 × 1/8 + 1 (Center)<br>• Radius: r = √3a/4`;
+                } else if (structure === 'fcc') {
+                    if (spaceFill) r = (Math.sqrt(2) * a_len) / 4;
+                    label = `<strong class="text-sky-300">Face Centered (FCC)</strong><br>• Rank (n): 4<br>• Math: 8 × 1/8 + 6 × 1/2<br>• Radius: r = √2a/4`;
+                } else if (structure === 'ecc') {
+                    if (spaceFill) r = (Math.sqrt(2) * a_len) / 4; 
+                    label = `<strong class="text-sky-300">End Centered</strong><br>• Atoms on opposite faces`;
+                }
+                
+                const corners = [
+                    new THREE.Vector3(0,0,0), new THREE.Vector3(1,0,0),
+                    new THREE.Vector3(0,1,0), new THREE.Vector3(0,0,1),
+                    new THREE.Vector3(1,1,0), new THREE.Vector3(1,0,1),
+                    new THREE.Vector3(0,1,1), new THREE.Vector3(1,1,1)
+                ];
+                const drawR = spaceFill ? r * 0.99 : 0.4;
+                
+                // Corners (Blue)
+                corners.forEach(p => spawnAtom(p.clone().multiplyScalar(a_len).sub(centerOffset), drawR, matCorner));
+
+                if (structure === 'bcc') {
+                    // Body Center (Red)
+                    spawnAtom(new THREE.Vector3(0.5,0.5,0.5).multiplyScalar(a_len).sub(centerOffset), drawR, matBody);
+                } 
+                else if (structure === 'fcc') {
+                    // Face Centers (Green)
+                    [new THREE.Vector3(0.5,0.5,0), new THREE.Vector3(0.5,0.5,1), new THREE.Vector3(0.5,0,0.5), 
+                     new THREE.Vector3(0.5,1,0.5), new THREE.Vector3(0,0.5,0.5), new THREE.Vector3(1,0.5,0.5)]
+                    .forEach(p => spawnAtom(p.multiplyScalar(a_len).sub(centerOffset), drawR, matFace));
+                } 
+                else if (structure === 'ecc') {
+                    // End Centers (Green)
+                    [new THREE.Vector3(0.5,0.5,0), new THREE.Vector3(0.5,0.5,1)]
+                    .forEach(p => spawnAtom(p.multiplyScalar(a_len).sub(centerOffset), drawR, matFace));
+                }
+
+                if (showPlane) {
+                    const h = parseInt(document.getElementById('plane-h').value)||0;
+                    const k = parseInt(document.getElementById('plane-k').value)||0;
+                    const l = parseInt(document.getElementById('plane-l').value)||0;
+                    const planeMesh = createPlaneGeometry(h, k, l, vA, vB, vC);
+                    if (planeMesh) {
+                        planeMesh.position.sub(centerOffset);
+                        planeMesh.material.polygonOffset = true;
+                        planeMesh.material.polygonOffsetFactor = 1;
+                        planeGroup.add(planeMesh);
+
+                        const pData = getPlaneAtomCount(structure, h, k, l);
+                        if (pData) {
+                            label += `<div class="mt-2 pt-2 border-t border-slate-600">
+                                <span class="text-pink-400 font-bold">Plane {${Math.abs(h)}${Math.abs(k)}${Math.abs(l)}}:</span><br>
+                                Atoms in Plane: ${pData.n}<br>
+                                <span class="text-xs text-gray-400">(${pData.desc})</span>
+                            </div>`;
+                        }
+                    }
+                }
+                
+                if(infoPanel) infoPanel.innerHTML = label;
+            }
+
+            if(currentMode === 'symmetry') updateSymmetry();
+            
+            // Re-render supercell if active
+            if(showSupercell) {
+                // To avoid recursion or double drawing, we just call the generator helper
+                // But we must clear translation group first
+                translationGroup.clear();
+                generateSupercell();
+            }
+        }
+
+        function drawLine(p1, p2, colorMat) {
+            const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+            symGroup.add(new THREE.Line(geo, colorMat));
+        }
+
+        function updateSymmetry() {
+            if (currentMode !== 'symmetry') return;
+            symGroup.clear();
+
+            const showC4 = document.getElementById('sym-c4').checked;
+            const showC3 = document.getElementById('sym-c3').checked;
+            const showC2 = document.getElementById('sym-c2').checked;
+            const showPlanesAxial = document.getElementById('sym-planes-axial').checked;
+            const showPlanesDiag = document.getElementById('sym-planes-diag').checked;
+            const showInv = document.getElementById('sym-inv').checked;
+
+            const L = 3.5; 
+
+            if (showC4) {
+                drawLine(new THREE.Vector3(-L,0,0), new THREE.Vector3(L,0,0), axisMatC4);
+                drawLine(new THREE.Vector3(0,-L,0), new THREE.Vector3(0,L,0), axisMatC4);
+                drawLine(new THREE.Vector3(0,0,-L), new THREE.Vector3(0,0,L), axisMatC4);
+            }
+            if (showC3) {
+                const d = L * 0.577; 
+                drawLine(new THREE.Vector3(-d,-d,-d), new THREE.Vector3(d,d,d), axisMatC3);
+                drawLine(new THREE.Vector3(-d,d,-d), new THREE.Vector3(d,-d,d), axisMatC3);
+                drawLine(new THREE.Vector3(d,-d,-d), new THREE.Vector3(-d,d,d), axisMatC3);
+                drawLine(new THREE.Vector3(d,d,-d), new THREE.Vector3(-d,-d,d), axisMatC3);
+            }
+            if (showC2) {
+                const d = L * 0.707;
+                drawLine(new THREE.Vector3(0,-d,-d), new THREE.Vector3(0,d,d), axisMatC2);
+                drawLine(new THREE.Vector3(0,-d,d), new THREE.Vector3(0,d,-d), axisMatC2);
+                drawLine(new THREE.Vector3(-d,0,-d), new THREE.Vector3(d,0,d), axisMatC2);
+                drawLine(new THREE.Vector3(-d,0,d), new THREE.Vector3(d,0,-d), axisMatC2);
+                drawLine(new THREE.Vector3(-d,-d,0), new THREE.Vector3(d,d,0), axisMatC2);
+                drawLine(new THREE.Vector3(-d,d,0), new THREE.Vector3(d,-d,0), axisMatC2);
+            }
+
+            if (showPlanesAxial) {
+                const pGeo = new THREE.PlaneGeometry(5,5);
+                
+                const p1 = new THREE.Mesh(pGeo, planeMatAxialX); p1.rotation.y = Math.PI/2; symGroup.add(p1); 
+                const p2 = new THREE.Mesh(pGeo, planeMatAxialY); p2.rotation.x = Math.PI/2; symGroup.add(p2); 
+                const p3 = new THREE.Mesh(pGeo, planeMatAxialZ); symGroup.add(p3); 
+            }
+
+            if (showPlanesDiag) {
+                const pGeo = new THREE.PlaneGeometry(6,6);
+                const addDiagPlane = (normal, material) => {
+                    const p = new THREE.Mesh(pGeo, material);
+                    p.lookAt(normal);
+                    symGroup.add(p);
+                };
+
+                addDiagPlane(new THREE.Vector3(1,1,0), planeMatDiagZ);
+                addDiagPlane(new THREE.Vector3(1,-1,0), planeMatDiagZ);
+                addDiagPlane(new THREE.Vector3(1,0,1), planeMatDiagY);
+                addDiagPlane(new THREE.Vector3(1,0,-1), planeMatDiagY);
+                addDiagPlane(new THREE.Vector3(0,1,1), planeMatDiagX);
+                addDiagPlane(new THREE.Vector3(0,1,-1), planeMatDiagX);
+            }
+
+            if (showInv) {
+                const dot = new THREE.Mesh(new THREE.SphereGeometry(0.15,16,16), new THREE.MeshBasicMaterial({color:0xff0000}));
+                symGroup.add(dot);
+            }
+        }
+
+        // --- TRANSLATION & SUPERCELL LOGIC ---
+        
+        function createGhostCell(pos) {
+            const cloneGroup = new THREE.Group();
+            
+            latticeGroup.children.forEach(mesh => {
+                const m = mesh.clone();
+                if(m.material) {
+                    m.material = m.material.clone();
+                    m.material.transparent = true;
+                    m.material.opacity = 0.2; // Fainter lattice
+                }
+                cloneGroup.add(m);
+            });
+
+            atomGroup.children.forEach(mesh => {
+                const m = mesh.clone();
+                if(m.material) {
+                    m.material = m.material.clone();
+                    m.material.transparent = true;
+                    m.material.opacity = 0.4;
+                }
+                cloneGroup.add(m);
+            });
+
+            cloneGroup.position.copy(pos);
+            translationGroup.add(cloneGroup);
+            return cloneGroup;
+        }
+
+        function animateTranslation() {
+            if (isAnimating) return;
+            isAnimating = true;
+
+            const dir = document.getElementById('select-trans').value;
+            let targetVec = new THREE.Vector3();
+
+            if (dir === 'a') targetVec.copy(currentBasis.a);
+            if (dir === 'b') targetVec.copy(currentBasis.b);
+            if (dir === 'c') targetVec.copy(currentBasis.c);
+
+            const ghost = createGhostCell(new THREE.Vector3(0,0,0));
+
+            new TWEEN.Tween(ghost.position)
+                .to({ x: targetVec.x, y: targetVec.y, z: targetVec.z }, 1000)
+                .easing(TWEEN.Easing.Cubic.Out)
+                .onComplete(() => isAnimating = false)
+                .start();
+        }
+
+        function toggleSupercell() {
+            showSupercell = document.getElementById('check-supercell').checked;
+            if (showSupercell) {
+                generateSupercell();
+            } else {
+                clearTranslations();
+            }
+        }
+
+        function generateSupercell() {
+            clearTranslations();
+            // Generate 3x3x3 grid centered at origin
+            for(let x = -1; x <= 1; x++) {
+                for(let y = -1; y <= 1; y++) {
+                    for(let z = -1; z <= 1; z++) {
+                        if(x===0 && y===0 && z===0) continue; // Skip center original
+                        
+                        const pos = new THREE.Vector3()
+                            .addScaledVector(currentBasis.a, x)
+                            .addScaledVector(currentBasis.b, y)
+                            .addScaledVector(currentBasis.c, z);
+                        
+                        createGhostCell(pos);
+                    }
+                }
+            }
+        }
+
+        function clearTranslations() {
+            translationGroup.clear();
+        }
+        
+        function toggleAxesSymmetry() {
+            const c4 = document.getElementById('sym-c4');
+            const newState = !c4.checked;
+            ['sym-c4','sym-c3','sym-c2'].forEach(id => {
+                const el = document.getElementById(id);
+                if(el) el.checked = newState;
+            });
+            updateSymmetry();
+        }
+
+        function togglePlanesSymmetry() {
+            const ax = document.getElementById('sym-planes-axial');
+            const newState = !ax.checked;
+            ['sym-planes-axial','sym-planes-diag','sym-inv'].forEach(id => {
+                const el = document.getElementById(id);
+                if(el) el.checked = newState;
+            });
+            updateSymmetry();
+        }
+
+        // --- ANIMATION LOGIC ---
+        function animateSymmetry() {
+            if (isAnimating) return; 
+            
+            const op = document.getElementById('select-op').value;
+            
+            if (op === 'inv') {
+                isAnimating = true;
+                autoRotate = false;
+                
+                // Toggle inversion based on current state
+                const targetS = crystalGroup.scale.x > 0 ? -1 : 1;
+                
+                new TWEEN.Tween(crystalGroup.scale)
+                    .to({x: targetS, y: targetS, z: targetS}, 1000)
+                    .easing(TWEEN.Easing.Quadratic.InOut)
+                    .onComplete(() => { isAnimating = false; })
+                    .start();
+                    
+                const flash = document.getElementById('flash-overlay');
+                flash.style.opacity = 0.6;
+                setTimeout(() => flash.style.opacity = 0, 300);
+                return;
+            }
+
+            isAnimating = true;
+            autoRotate = false; 
+
+            // Setup Rotation & Compound Logic
+            let axis = new THREE.Vector3();
+            let angle = 0;
+            let isCompound = false;
+            let scaleTarget = null; 
+
+            // Rotation definitions
+            if (op === 'c4z') { axis.set(0, 0, 1); angle = Math.PI / 2; }
+            else if (op === 'c3d') { axis.set(1, 1, 1).normalize(); angle = Math.PI * 2 / 3; }
+            else if (op === 'c2e') { axis.set(1, 1, 0).normalize(); angle = Math.PI; }
+            else if (op === 'c6z') { axis.set(0, 0, 1); angle = Math.PI / 3; }
+            
+            // Compound definitions
+            else if (op === 's4z') { 
+                // S4 = C4 + Sigma_h (Reflect Z)
+                axis.set(0, 0, 1); angle = Math.PI / 2; 
+                isCompound = true;
+                scaleTarget = { z: -crystalGroup.scale.z }; // Flip Z
+            }
+            else if (op === 's6z') {
+                // S6 = C6 + Sigma_h (Reflect Z)
+                axis.set(0, 0, 1); angle = Math.PI / 3;
+                isCompound = true;
+                scaleTarget = { z: -crystalGroup.scale.z }; // Flip Z
+            }
+            else if (op === 'bar3') {
+                // bar3 = C3 + Inversion
+                axis.set(1, 1, 1).normalize(); angle = Math.PI * 2 / 3;
+                isCompound = true;
+                scaleTarget = { x: -crystalGroup.scale.x, y: -crystalGroup.scale.y, z: -crystalGroup.scale.z };
+            }
+            else if (op === 'bar4z') {
+                // bar4 = C4 + Inversion
+                axis.set(0, 0, 1); angle = Math.PI / 2;
+                isCompound = true;
+                scaleTarget = { x: -crystalGroup.scale.x, y: -crystalGroup.scale.y, z: -crystalGroup.scale.z };
+            }
+            else if (op === 'bar6z') {
+                // bar6 = C6 + Inversion
+                axis.set(0, 0, 1); angle = Math.PI / 3;
+                isCompound = true;
+                scaleTarget = { x: -crystalGroup.scale.x, y: -crystalGroup.scale.y, z: -crystalGroup.scale.z };
+            }
+
+            // Step 1: Animate Rotation
+            const startQ = new THREE.Quaternion().copy(crystalGroup.quaternion);
+            const deltaQ = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+            const endQ = startQ.clone().multiply(deltaQ);
+            
+            let obj = { t: 0 };
+            
+            const tweenRot = new TWEEN.Tween(obj)
+                .to({ t: 1 }, 1000)
+                .easing(TWEEN.Easing.Quadratic.InOut) 
+                .onUpdate(() => {
+                    THREE.Quaternion.slerp(startQ, endQ, crystalGroup.quaternion, obj.t);
+                });
+
+            if(isCompound) {
+                tweenRot.onComplete(() => {
+                    // Step 2: Animate Transformation (Reflect/Invert)
+                    
+                    const flash = document.getElementById('flash-overlay');
+                    flash.style.opacity = 0.3; // Subtle flash indicating 2nd step
+                    setTimeout(() => flash.style.opacity = 0, 200);
+
+                    new TWEEN.Tween(crystalGroup.scale)
+                        .to(scaleTarget, 800)
+                        .easing(TWEEN.Easing.Cubic.InOut)
+                        .onComplete(() => isAnimating = false)
+                        .start();
+                });
+            } else {
+                tweenRot.onComplete(() => isAnimating = false);
+            }
+            
+            tweenRot.start();
+        }
+
+        // --- UI LOGIC ---
+        function setMode(mode) {
+            currentMode = mode;
+            ['systems', 'unitcell', 'reciprocal', 'symmetry', 'defects', 'appearance', 'calc'].forEach(m => {
+                const btn = document.getElementById('btn-' + m);
+                const div = document.getElementById('mode-' + m);
+                if (m === mode) {
+                    btn.classList.add('active');
+                    div.classList.remove('hidden');
+                } else {
+                    btn.classList.remove('active');
+                    div.classList.add('hidden');
+                }
+            });
+            
+            // Reset for visual clarity when switching tabs
+            crystalGroup.rotation.set(0,0,0);
+            crystalGroup.scale.set(1,1,1);
+            clearTranslations(); 
+            
+            // Visibility Toggles
+            reciprocalGroup.visible = (mode === 'reciprocal');
+            defectsGroup.visible = (mode === 'defects');
+            
+            // Lattice visibility logic
+            const showStandardLattice = ['systems', 'unitcell', 'symmetry', 'appearance'].includes(mode);
+            latticeGroup.visible = showStandardLattice;
+            atomGroup.visible = showStandardLattice;
+
+            // Opacity Reset
+            latticeGroup.children.forEach(c => { if(c.material) { c.material.opacity = 1.0; c.material.transparent = false; }});
+            atomGroup.children.forEach(c => { if(c.material) { c.material.opacity = 1.0; c.material.transparent = false; }});
+
+            // Update Scientific Description
+            updateSciDesc(mode);
+
+            if (mode === 'systems') {
+                lastActiveVisMode = 'systems';
+                autoRotate = true; 
+                updateLattice();
+            }
+            else if (mode === 'unitcell') {
+                lastActiveVisMode = 'structure';
+                autoRotate = false;
+                updateStructure();
+            }
+            else if (mode === 'reciprocal') {
+                lastActiveVisMode = 'reciprocal';
+                autoRotate = true;
+                updateReciprocalLattice();
+            }
+            else if (mode === 'symmetry') {
+                autoRotate = false;
+                const currentStruct = document.getElementById('select-structure').value;
+                if(currentStruct === 'hcp') document.getElementById('select-structure').value = 'sc';
+                updateStructure();
+                updateSymmetry();
+            }
+            else if (mode === 'defects') {
+                autoRotate = true;
+                updateDefects();
+            }
+            else if (mode === 'appearance') {
+                autoRotate = true;
+                if(lastActiveVisMode === 'systems') updateLattice();
+                else updateStructure();
+            }
+            else {
+                // Calculator or other
+            }
+        }
+
+        // --- NEW: SCIENTIFIC DESCRIPTION LOGIC ---
+        function updateSciDesc(input) {
+            const titleEl = document.getElementById('sci-title');
+            const textEl = document.getElementById('sci-desc');
+            
+            // Helper to set text
+            const set = (t, d) => { titleEl.innerText = t; textEl.innerHTML = d; };
+
+            // Handle Direct Feature Toggles (Symmetry Visuals)
+            if (input === 'rot-axes') {
+                set("Rotation Axes (Cₙ)", "Imaginary lines where rotation by 360°/n repeats the structure. <br>• C₄: 90° (Faces)<br>• C₃: 120° (Diagonals)<br>• C₂: 180° (Edges)");
+                return;
+            }
+            if (input === 'mirror-planes') {
+                set("Mirror Planes (σ)", "Planes dividing the crystal into mirrored halves. <br>• Axial (σh): Along principal axes.<br>• Diagonal (σd): Bisecting axes.");
+                return;
+            }
+            if (input === 'inv-center') {
+                set("Inversion Center (i)", "A point symmetry at the origin (0,0,0). Maps every point (x,y,z) to (-x,-y,-z). Essential for Centrosymmetric crystals.");
+                return;
+            }
+
+            // Default Mode-based logic
+            const mode = input; 
+
+            if (mode === 'systems') {
+                const a = document.getElementById('input-a').value;
+                const alpha = document.getElementById('input-alpha').value;
+                // Simple logic to detect system roughly based on presets
+                // But generally describing the mode is safer:
+                set("Lattice System", "The 7 Crystal Systems are defined by axial lengths (a, b, c) and angles (α, β, γ). Symmetry constraints dictate the unit cell geometry.");
+            }
+            else if (mode === 'unitcell') {
+                const type = document.getElementById('select-structure').value;
+                const showPlane = document.getElementById('check-plane').checked;
+                
+                if (showPlane) {
+                    const h = document.getElementById('plane-h').value;
+                    const k = document.getElementById('plane-k').value;
+                    const l = document.getElementById('plane-l').value;
+                    set("Miller Indices", `The (${h}${k}${l}) plane represents a family of parallel lattice planes. They intersect axes at a/${h}, b/${k}, c/${l}.`);
+                } else {
+                    const map = {
+                        'sc': "Primitive Cubic: Atoms only at corners. Low packing efficiency (0.52). Coord Number: 6.",
+                        'bcc': "Body Centered: Atoms at corners + 1 center. Harder metals (Fe, Cr). APF: 0.68. Coord: 8.",
+                        'fcc': "Face Centered: Atoms at corners + 6 faces. Ductile metals (Cu, Al, Au). APF: 0.74. Coord: 12.",
+                        'hcp': "Hexagonal Close Packed: ABAB stacking sequence. Ideally c/a = 1.633. Equivalent density to FCC.",
+                        'ecc': "End Centered: Lattice points at corners and one pair of opposite faces (Base-centered)."
+                    };
+                    set("Bravais Lattice", map[type] || "Atomic arrangement in the unit cell.");
+                }
+            }
+            else if (mode === 'reciprocal') {
+                set("Reciprocal Space", "Used for diffraction (XRD). The vector <strong>g</strong> is normal to real-space planes. <br>Relation: |g| = 1/d_spacing.");
+            }
+            else if (mode === 'symmetry') {
+                const op = document.getElementById('select-op').value;
+                const map = {
+                    'c4z': { t: "Proper Rotation (C₄)", d: "Rotate by 90° (2π/4) around the Z-axis. A 4-fold axis maps the unit cell onto itself 4 times in a full circle." },
+                    'c3d': { t: "Proper Rotation (C₃)", d: "Rotate by 120° (2π/3) around the body diagonal [111]. This operation permutes the X, Y, and Z axes." },
+                    'c2e': { t: "Proper Rotation (C₂)", d: "Rotate by 180° (π) around an edge-diagonal axis [110]. A 2-fold axis reverses positions perpendicular to it." },
+                    'c6z': { t: "Proper Rotation (C₆)", d: "Rotate by 60° (2π/6) around the Z-axis. Characteristic of Hexagonal systems." },
+                    's4z': { t: "Improper Rotation (S₄)", d: "Rotation by 90° followed by Reflection across the perpendicular plane (σh). Also called Roto-reflection." },
+                    's6z': { t: "Improper Rotation (S₆)", d: "Rotation by 60° followed by Reflection across the perpendicular plane. Generates a 3-fold roto-inversion." },
+                    'bar3': { t: "Roto-Inversion (3̅)", d: "Rotation by 120° followed by Inversion through the center point. Equivalent to S₆." },
+                    'bar4z': { t: "Roto-Inversion (4̅)", d: "Rotation by 90° followed by Inversion (i). Fundamental symmetry in some tetragonal classes." },
+                    'bar6z': { t: "Roto-Inversion (6̅)", d: "Rotation by 60° followed by Inversion (i). Equivalent to a C₃ axis perpendicular to a mirror plane." },
+                    'inv': { t: "Inversion (i)", d: "Point operation mapping (x, y, z) to (-x, -y, -z). Requires a center of symmetry at the origin." }
+                };
+                
+                const info = map[op] || { t: "Point Group", d: "Symmetry operations (Rotation, Reflection, Inversion) map the crystal lattice onto itself." };
+                set(info.t, info.d);
+            }
+            else if (mode === 'defects') {
+                const type = document.getElementById('select-defect').value;
+                const map = {
+                    'vacancy': "Thermodynamic equilibrium defect. Missing atoms increase entropy but cost enthalpy. Essential for diffusion.",
+                    'interstitial': "Self-interstitials distort the lattice significantly. High formation energy, common in radiation damage.",
+                    'substitutional': " solute atom replaces solvent. Size difference creates a hydrostatic stress field.",
+                    'frenkel': "Cation vacancy + Cation interstitial pair. Common in open structures (AgCl) to maintain charge balance.",
+                    'schottky': "Stoichiometric vacancy pair (Cation + Anion) in ionic solids (NaCl). Maintains charge neutrality.",
+                    'edge': "Line defect defined by Burgers vector <strong>b</strong> perpendicular to line <strong>l</strong>. Moves via Glide.",
+                    'screw': "Line defect where <strong>b</strong> is parallel to <strong>l</strong>. Moves via Cross-slip. Spiral growth mechanism.",
+                    'grain': "Planar defect separating crystallites. High energy region, acts as a sink for impurities and blocks slip.",
+                    'creep': "Time-dependent deformation at high T. Vacancy diffusion leads to void nucleation at grain boundaries.",
+                    'fatigue': "Structural failure under cyclic loading. Crack initiation at surface intrusions followed by propagation."
+                };
+                set("Defect Mechanism", map[type] || "Imperfection in the regular lattice structure.");
+            }
+            else if (mode === 'calc') {
+                set("Theoretical Density", "Calculated from unit cell geometry: ρ = (n·A) / (Vc·NA). Depends on atomic packing and mass.");
+            }
+            else if (mode === 'appearance') {
+                set("Visualization", "Adjust visual parameters to highlight structural features or orientations.");
+            }
+        }
+
+        // Add hooks to existing functions to update text dynamically
+        const origUpdateStructure = updateStructure;
+        updateStructure = function() {
+            origUpdateStructure();
+            if(currentMode === 'unitcell') updateSciDesc('unitcell');
+        };
+
+        const origUpdateDefects = updateDefects;
+        updateDefects = function() {
+            origUpdateDefects();
+            if(currentMode === 'defects') updateSciDesc('defects');
+        };
+
+        // --- DEFECTS LOGIC ---
+        function updateDefects() {
+            if (currentMode !== 'defects') return;
+            
+            // Reset Group State
+            defectsGroup.clear();
+            defectsGroup.scale.set(1,1,1); 
+            // Stop any specific defect animations running on the group
+            TWEEN.getAll().forEach(t => {
+                if(t._object === defectsGroup.scale || t._object === defectsGroup.position) t.stop();
+            });
+            // Also stop pulsing markers
+            // (Simpler to just clear all tweens if we are strict, but we want to keep camera/other tweens)
+            
+            const type = document.getElementById('select-defect').value;
+            const showStress = document.getElementById('check-defect-stress').checked;
+            const showMarker = document.getElementById('check-defect-marker').checked; // Get checkbox state
+            const opacity = parseFloat(document.getElementById('defect-opacity').value);
+            const info = document.getElementById('defect-info');
+
+            // Common Material
+            const matBase = atomMaterialStandard.clone();
+            matBase.opacity = opacity;
+            matBase.transparent = opacity < 1.0;
+            matBase.color.setHex(0x60a5fa); // Standard Blue
+
+            const matDefect = new THREE.MeshPhysicalMaterial({
+                color: 0xf43f5e, // Rose Red
+                metalness: 0.2, roughness: 0.1,
+                clearcoat: 1.0
+            });
+            const matImpurity = new THREE.MeshPhysicalMaterial({
+                color: 0xfacc15, // Gold
+                metalness: 0.8, roughness: 0.2
+            });
+            
+            // Materials for Ionic Simulation (Schottky)
+            const matCation = new THREE.MeshPhysicalMaterial({ 
+                color: 0xa78bfa, // Purple
+                metalness: 0.1, roughness: 0.2, opacity: opacity, transparent: opacity < 1.0
+            });
+            const matAnion = new THREE.MeshPhysicalMaterial({ 
+                color: 0x34d399, // Green
+                metalness: 0.1, roughness: 0.2, opacity: opacity, transparent: opacity < 1.0
+            });
+
+            // Helper to spawn
+            const spawn = (x, y, z, mat, scale=1) => {
+                const geo = new THREE.SphereGeometry(0.25 * scale, 16, 16);
+                const m = new THREE.Mesh(geo, mat);
+                m.position.set(x, y, z);
+                m.castShadow = true;
+                m.receiveShadow = true;
+                defectsGroup.add(m);
+                return m;
+            };
+
+            // NEW: Helper to add visual indicator
+            const addIndicator = (pos) => {
+                if(!showMarker) return;
+                
+                // Bouncing Arrow
+                const arrowGeo = new THREE.ConeGeometry(0.08, 0.25, 8);
+                const arrowMat = new THREE.MeshBasicMaterial({color: 0xfacc15, transparent:true, opacity:0.9}); // Yellow
+                const arrow = new THREE.Mesh(arrowGeo, arrowMat);
+                
+                // Position above the target
+                const startY = pos.y + 0.8;
+                arrow.position.set(pos.x, startY, pos.z);
+                arrow.rotation.z = Math.PI; // Point down
+                
+                defectsGroup.add(arrow);
+
+                // Animate bounce
+                new TWEEN.Tween(arrow.position)
+                    .to({ y: startY + 0.2 }, 600)
+                    .easing(TWEEN.Easing.Sinusoidal.InOut)
+                    .yoyo(true)
+                    .repeat(Infinity)
+                    .start();
+                
+                // Pulsing Ring at target
+                const ringGeo = new THREE.RingGeometry(0.3, 0.35, 32);
+                const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent:true, opacity:0.6 });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.position.copy(pos);
+                ring.lookAt(camera.position); // Always face camera
+                defectsGroup.add(ring);
+            };
+
+            // Helper to create bonds
+            const drawBonds = (atoms, threshold=1.1) => {
+                const matLine = new THREE.MeshStandardMaterial({ color: 0x475569 });
+                for(let i=0; i<atoms.length; i++) {
+                    for(let j=i+1; j<atoms.length; j++) {
+                        const d = atoms[i].position.distanceTo(atoms[j].position);
+                        if(d < threshold) {
+                             const bond = createEdge(atoms[i].position, atoms[j].position);
+                             bond.material = matLine; 
+                             // Make bonds thinner for defects view
+                             bond.scale.set(0.5, 1, 0.5); 
+                             defectsGroup.add(bond);
+                        }
+                    }
+                }
+            };
+
+            if (type === 'vacancy') {
+                info.innerHTML = `<strong class="text-rose-400">Vacancy (0D)</strong><br>An atom is missing from a regular lattice site. This creates local tensile stress.`;
+                addIndicator(new THREE.Vector3(0,0,0)); // Mark center
+                const atoms = [];
+                // 3x3x3 grid
+                for(let x=-1; x<=1; x++) {
+                    for(let y=-1; y<=1; y++) {
+                        for(let z=-1; z<=1; z++) {
+                            if (x===0 && y===0 && z===0) {
+                                // The Vacancy
+                                if(showStress) {
+                                    // Visualise void
+                                    const voidM = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshBasicMaterial({color: 0xffffff, wireframe:true, transparent:true, opacity:0.3}));
+                                    defectsGroup.add(voidM);
+                                }
+                                continue;
+                            } 
+                            // Slight relaxation towards vacancy
+                            const p = new THREE.Vector3(x,y,z);
+                            if(showStress && p.length() < 1.5) p.multiplyScalar(0.92); // Relax inward
+                            
+                            atoms.push(spawn(p.x, p.y, p.z, matBase));
+                        }
+                    }
+                }
+                drawBonds(atoms);
+            }
+
+            else if (type === 'interstitial') {
+                info.innerHTML = `<strong class="text-rose-400">Self-Interstitial (0D)</strong><br>An extra atom is crowded into an interstitial void. This creates severe compressive stress.`;
+                addIndicator(new THREE.Vector3(0.5, 0.5, 0.5)); // Mark interstitial
+                const atoms = [];
+                for(let x=-1; x<=1; x++) {
+                    for(let y=-1; y<=1; y++) {
+                        for(let z=-1; z<=1; z++) {
+                            let p = new THREE.Vector3(x,y,z);
+                            // Push away from center interstitial
+                            if(showStress && p.length() < 1.5) p.multiplyScalar(1.15);
+                            atoms.push(spawn(p.x, p.y, p.z, matBase));
+                        }
+                    }
+                }
+                // The Interstitial
+                atoms.push(spawn(0.5, 0.5, 0.5, matDefect, 0.9));
+                drawBonds(atoms, 1.3);
+            }
+
+            else if (type === 'substitutional') {
+                info.innerHTML = `<strong class="text-rose-400">Substitutional Impurity (0D)</strong><br>A host atom is replaced by a different element. Size difference causes lattice strain.`;
+                addIndicator(new THREE.Vector3(0,0,0)); // Mark impurity
+                const atoms = [];
+                for(let x=-1; x<=1; x++) {
+                    for(let y=-1; y<=1; y++) {
+                        for(let z=-1; z<=1; z++) {
+                            if (x===0 && y===0 && z===0) {
+                                // The Impurity (Larger)
+                                atoms.push(spawn(0, 0, 0, matImpurity, 1.3));
+                            } else {
+                                let p = new THREE.Vector3(x,y,z);
+                                if(showStress && p.length() < 1.5) p.multiplyScalar(1.08); // Push out
+                                atoms.push(spawn(p.x, p.y, p.z, matBase));
+                            }
+                        }
+                    }
+                }
+                drawBonds(atoms, 1.2);
+            }
+
+            else if (type === 'frenkel') {
+                info.innerHTML = `<strong class="text-rose-400">Frenkel Pair</strong><br>An atom leaves its site (Vacancy) to sit in a nearby void (Interstitial). Common in ionic solids.`;
+                addIndicator(new THREE.Vector3(0.6, 0.6, 0.6)); // Mark interstitial
+                const atoms = [];
+                for(let x=-1; x<=1; x++) {
+                    for(let y=-1; y<=1; y++) {
+                        for(let z=-1; z<=1; z++) {
+                            if(x===0 && y===0 && z===0) continue; // Vacancy
+                            atoms.push(spawn(x, y, z, matBase));
+                        }
+                    }
+                }
+                // Interstitial nearby
+                atoms.push(spawn(0.6, 0.6, 0.6, matDefect));
+                drawBonds(atoms);
+            }
+
+            else if (type === 'schottky') {
+                info.innerHTML = `<strong class="text-rose-400">Schottky Defect</strong><br>Paired vacancies in an ionic lattice. To maintain charge neutrality, one cation (+) and one anion (-) are missing.`;
+                addIndicator(new THREE.Vector3(0.5, 0.5, 0.5)); // Mark 1st vacancy
+                addIndicator(new THREE.Vector3(-0.5, 0.5, 0.5)); // Mark 2nd vacancy
+                
+                const atoms = [];
+                
+                // Create an Ionic Grid (e.g., NaCl style)
+                for(let x=-1.5; x<=1.5; x+=1) {
+                    for(let y=-1.5; y<=1.5; y+=1) {
+                        for(let z=-1.5; z<=1.5; z+=1) {
+                            
+                            // Check for vacancy sites
+                            // Remove Cation at (0.5, 0.5, 0.5)
+                            if (x===0.5 && y===0.5 && z===0.5) {
+                                if(showStress) {
+                                    const v = new THREE.Mesh(new THREE.BoxGeometry(0.4,0.4,0.4), new THREE.MeshBasicMaterial({color:0xa78bfa, wireframe:true, transparent:true, opacity:0.5}));
+                                    v.position.set(x,y,z);
+                                    defectsGroup.add(v);
+                                }
+                                continue;
+                            }
+                            // Remove Anion neighbor at (-0.5, 0.5, 0.5)
+                            if (x===-0.5 && y===0.5 && z===0.5) {
+                                 if(showStress) {
+                                    const v = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,0.5), new THREE.MeshBasicMaterial({color:0x34d399, wireframe:true, transparent:true, opacity:0.5}));
+                                    v.position.set(x,y,z);
+                                    defectsGroup.add(v);
+                                }
+                                continue;
+                            }
+
+                            // Determine Ion Type by alternating grid positions
+                            // Checkerboard logic on indices scaled up
+                            const ix = Math.round(x*2);
+                            const iy = Math.round(y*2);
+                            const iz = Math.round(z*2);
+                            const isCation = ((Math.abs(ix + iy + iz)) % 2 !== 0);
+
+                            if (isCation) {
+                                // Cation (smaller, purple)
+                                atoms.push(spawn(x, y, z, matCation, 0.7)); // 0.7 scale relative to base
+                            } else {
+                                // Anion (larger, green)
+                                atoms.push(spawn(x, y, z, matAnion, 1.1)); 
+                            }
+                        }
+                    }
+                }
+                
+                // Draw ionic bonds (connect neighbors)
+                // Since this is a dense ionic pack, we only draw nearest neighbor bonds
+                const matLine = new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.3 });
+                for(let i=0; i<atoms.length; i++) {
+                    for(let j=i+1; j<atoms.length; j++) {
+                        const d = atoms[i].position.distanceTo(atoms[j].position);
+                        if(d < 1.1) { // Distance between 1.0 grid points
+                             const bond = createEdge(atoms[i].position, atoms[j].position);
+                             bond.material = matLine; 
+                             bond.scale.set(0.3, 1, 0.3); // Very thin
+                             defectsGroup.add(bond);
+                        }
+                    }
+                }
+            }
+
+            else if (type === 'edge') {
+                info.innerHTML = `<strong class="text-rose-400">Edge Dislocation (1D)</strong><br>An extra half-plane of atoms is inserted. Note the distortion (bending) of planes near the dislocation line.`;
+                addIndicator(new THREE.Vector3(0, 0.5, 1.2)); // Point to top of line
+                
+                const atoms = [];
+                // Simple Cubic distorted
+                // Top half has extra col at x=0. Bottom half does not.
+                // We map indices to positions.
+                // Top (y>=0): x indices -2, -1, 0, 1, 2. Spacing normal.
+                // Bottom (y<0): x indices -2, -1, 1, 2. Shifted to fill gap.
+                
+                // Better visual: Use a continuum displacement formula approximation
+                // u_x = (b/2pi) [ arctan(y/x) + xy/(2(1-v)(x^2+y^2)) ]
+                // Simple "visual hack":
+                // Create grid 6x5x2. 
+                // Insert plane at x=0 for y>0.
+                // Relax neighbors.
+                
+                for(let z=-1; z<=1; z++) {
+                    // Top half (y >= 0.5) - 6 columns
+                    for(let x=-2.5; x<=2.5; x+=1) {
+                         for(let y=0.5; y<=2.5; y+=1) {
+                             // Squeeze slightly near center
+                             let dx = x * 0.9; 
+                             // Fan out top
+                             atoms.push(spawn(dx, y, z, (x===-0.5 || x===0.5) ? matDefect : matBase));
+                         }
+                    }
+                    // Bottom half (y <= -0.5) - 5 columns
+                    for(let x=-2; x<=2; x+=1) {
+                        for(let y=-2.5; y<=-0.5; y+=1) {
+                            // Expand to match width
+                            let dx = x * 1.15; 
+                            // Bend up
+                            let dy = y;
+                            if(Math.abs(x)<1) dy += 0.2; 
+                            atoms.push(spawn(dx, dy, z, matBase));
+                        }
+                    }
+                }
+                
+                // Custom bonding logic needed for distorted grid, skipping for visual clarity
+                // or just radius based
+                drawBonds(atoms, 1.3);
+            }
+
+            else if (type === 'screw') {
+                info.innerHTML = `<strong class="text-rose-400">Screw Dislocation (1D)</strong><br>The lattice is sheared such that a step is formed. Tracking a loop around the line moves you up one plane (Burgers vector || Dislocation Line).`;
+                addIndicator(new THREE.Vector3(0, 0, 1.5)); // Point to core axis
+                
+                const atoms = [];
+                // Burger vector b along Z
+                const b = 1.0; 
+                for(let x=-2; x<=2; x++) {
+                    for(let y=-2; y<=2; y++) {
+                        for(let z=-2; z<=2; z++) {
+                            if(x===0 && y===0) continue; // Core
+                            
+                            // Angle theta
+                            const theta = Math.atan2(y, x);
+                            const displacement = (b * theta) / (2 * Math.PI);
+                            
+                            // Color spiral core
+                            const isCore = (Math.abs(x)<=1 && Math.abs(y)<=1);
+                            atoms.push(spawn(x, y, z + displacement, isCore ? matDefect : matBase));
+                        }
+                    }
+                }
+                // Central core column visualization
+                const lineGeo = new THREE.CylinderGeometry(0.05, 0.05, 6, 8);
+                const line = new THREE.Mesh(lineGeo, new THREE.MeshBasicMaterial({color: 0xffff00}));
+                line.rotation.x = Math.PI/2;
+                defectsGroup.add(line);
+                
+                drawBonds(atoms, 1.3);
+            }
+
+            else if (type === 'grain') {
+                info.innerHTML = `<strong class="text-rose-400">Grain Boundary (2D)</strong><br>Interface between two crystallites with different orientations. Atoms at the boundary are disordered.`;
+                addIndicator(new THREE.Vector3(0, 2.2, 0)); // Point to boundary top
+                
+                const atoms = [];
+                // Left Grain: No rotation
+                for(let x=-3; x<=-0.5; x++) {
+                    for(let y=-2; y<=2; y++) {
+                        atoms.push(spawn(x, y, 0, matBase));
+                    }
+                }
+                // Right Grain: Rotated 15 deg around Z
+                const angle = 15 * Math.PI/180;
+                const cos = Math.cos(angle);
+                const sin = Math.sin(angle);
+                
+                for(let x=0.5; x<=3; x++) {
+                    for(let y=-2; y<=2; y++) {
+                        const rx = x * cos - y * sin;
+                        const ry = x * sin + y * cos;
+                        atoms.push(spawn(rx, ry, 0, matImpurity));
+                    }
+                }
+                
+                // Highlight boundary
+                const boundaryGeo = new THREE.BoxGeometry(0.2, 5, 0.2);
+                const boundary = new THREE.Mesh(boundaryGeo, new THREE.MeshBasicMaterial({color: 0xffffff, transparent:true, opacity:0.2}));
+                boundary.position.x = 0;
+                defectsGroup.add(boundary);
+                
+                drawBonds(atoms, 1.2);
+            }
+
+            else if (type === 'creep') {
+                info.innerHTML = `<strong class="text-rose-400">Creep (GB Cavitation)</strong><br>High-temperature deformation. Vacancies diffuse to grain boundaries perpendicular to stress, forming voids (cavities) that lead to intergranular fracture.`;
+                addIndicator(new THREE.Vector3(0, 0, 0)); // Point to boundary voids
+
+                const atoms = [];
+                // Simulate two grains pulling apart slightly
+                // Left Grain
+                for(let x=-2.5; x<=-0.4; x+=0.8) {
+                    for(let y=-2.5; y<=2.5; y+=0.8) {
+                        for(let z=-1; z<=1; z++) {
+                            // Randomize slightly to simulate thermal vibration/disorder at high T
+                            const jitter = showStress ? (Math.random()-0.5)*0.1 : 0;
+                            atoms.push(spawn(x+jitter, y+jitter, z, matBase, 0.9));
+                        }
+                    }
+                }
+                // Right Grain
+                for(let x=0.4; x<=2.5; x+=0.8) {
+                    for(let y=-2.5; y<=2.5; y+=0.8) {
+                         for(let z=-1; z<=1; z++) {
+                            const jitter = showStress ? (Math.random()-0.5)*0.1 : 0;
+                            atoms.push(spawn(x+jitter, y+jitter, z, matBase, 0.9));
+                        }
+                    }
+                }
+
+                // Place Voids at Boundary (x=0)
+                // We visually represent voids by NOT placing atoms, but we can place visual "void" markers
+                if(showStress) {
+                    for(let y=-2; y<=2; y+=1.2) {
+                        const voidMesh = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.35, 16, 16), 
+                            new THREE.MeshBasicMaterial({color: 0xffffff, wireframe:true, transparent:true, opacity:0.4})
+                        );
+                        voidMesh.position.set(0, y, 0);
+                        defectsGroup.add(voidMesh);
+                    }
+                }
+                
+                // Stress Arrows (Tension)
+                const arrowMat = new THREE.MeshBasicMaterial({color:0xff0000});
+                const arrowGeo = new THREE.ConeGeometry(0.1, 0.3, 8);
+                
+                const aTop = new THREE.Mesh(arrowGeo, arrowMat); aTop.position.set(0, 3, 0); 
+                const aBot = new THREE.Mesh(arrowGeo, arrowMat); aBot.position.set(0, -3, 0); aBot.rotation.z = Math.PI;
+                defectsGroup.add(aTop); defectsGroup.add(aBot);
+                
+                drawBonds(atoms, 1.0); // Strict bonding to show gaps
+            }
+
+            else if (type === 'fatigue') {
+                info.innerHTML = `<strong class="text-rose-400">Fatigue (Cyclic Loading)</strong><br>Material weakens under repeated load. A microcrack initiates at a surface stress concentrator (notch) and propagates.`;
+                addIndicator(new THREE.Vector3(-2.0, 0, 0)); // Point to notch tip
+
+                const atoms = [];
+                // Create a block
+                for(let x=-2.5; x<=2.5; x+=0.7) {
+                    for(let y=-2.0; y<=2.0; y+=0.7) {
+                        for(let z=-0.5; z<=0.5; z+=1) { // Thin slice
+                            
+                            // Create Notch (Wedge shape removed from left)
+                            // If x is left edge and y is near 0
+                            if (x < -1.5 && Math.abs(y) < (x + 3.0)*0.8 ) {
+                                continue; // Cut notch
+                            }
+                            
+                            // Color crack tip atoms differently
+                            let mat = matBase;
+                            if (x > -1.5 && x < -0.8 && Math.abs(y) < 0.4) mat = matDefect; // Stress zone
+
+                            atoms.push(spawn(x, y, z, mat, 0.9));
+                        }
+                    }
+                }
+                drawBonds(atoms, 0.9);
+
+                // Animation: Cyclic Loading (Stretch Y)
+                // We animate the Group Scale
+                new TWEEN.Tween(defectsGroup.scale)
+                    .to({ y: 1.15 }, 1500) // Stretch by 15%
+                    .easing(TWEEN.Easing.Sinusoidal.InOut)
+                    .yoyo(true)
+                    .repeat(Infinity)
+                    .start();
+            }
+        }
+
+        // --- NEW: FORMATION ANIMATION LOGIC ---
+        function playDefectFormation() {
+            const type = document.getElementById('select-defect').value;
+            const opacity = parseFloat(document.getElementById('defect-opacity').value);
+            
+            // Clear static view
+            defectsGroup.clear();
+            
+            // Stop existing tweens related to defects
+            TWEEN.getAll().forEach(t => {
+                if(t._object === defectsGroup.scale || t._object === defectsGroup.position) t.stop();
+            });
+            defectsGroup.scale.set(1,1,1); // Reset scale for formation
+            
+            // Materials
+            const matBase = atomMaterialStandard.clone();
+            matBase.opacity = opacity; matBase.transparent = opacity < 1.0; matBase.color.setHex(0x60a5fa);
+            const matDefect = new THREE.MeshPhysicalMaterial({ color: 0xf43f5e, metalness: 0.2, roughness: 0.1, clearcoat: 1.0 });
+            const matImpurity = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 });
+            
+            // Helper spawn (returns mesh)
+            const spawn = (x, y, z, mat, scale=1) => {
+                const geo = new THREE.SphereGeometry(0.25 * scale, 16, 16);
+                const m = new THREE.Mesh(geo, mat);
+                m.position.set(x, y, z);
+                m.castShadow = true; m.receiveShadow = true;
+                defectsGroup.add(m);
+                return m;
+            };
+
+            // --- ANIMATIONS PER TYPE ---
+
+            if (type === 'vacancy') {
+                // 1. Draw Perfect Lattice
+                const atoms = [];
+                let targetAtom = null;
+                for(let x=-1; x<=1; x++) {
+                    for(let y=-1; y<=1; y++) {
+                        for(let z=-1; z<=1; z++) {
+                            const a = spawn(x, y, z, matBase);
+                            if(x===0 && y===0 && z===0) targetAtom = a;
+                            else atoms.push(a);
+                        }
+                    }
+                }
+                
+                // 2. Animate: Target vibrates then flies away + fades
+                if(targetAtom) {
+                    // Shake
+                    new TWEEN.Tween(targetAtom.position)
+                        .to({x: 0.1, y: 0.1}, 50)
+                        .yoyo(true).repeat(5)
+                        .chain(
+                            // Fly out
+                            new TWEEN.Tween(targetAtom.position)
+                                .to({y: 5}, 1000)
+                                .easing(TWEEN.Easing.Back.In),
+                            // Fade/Scale
+                            new TWEEN.Tween(targetAtom.scale)
+                                .to({x:0, y:0, z:0}, 800)
+                        )
+                        .start();
+                }
+                
+                // 3. Relax neighbors inward after delay
+                setTimeout(() => {
+                    atoms.forEach(a => {
+                        if(a.position.length() < 1.1) {
+                            const targetPos = a.position.clone().multiplyScalar(0.92);
+                            new TWEEN.Tween(a.position).to(targetPos, 1000).easing(TWEEN.Easing.Elastic.Out).start();
+                        }
+                    });
+                }, 800);
+            }
+
+            else if (type === 'interstitial') {
+                // 1. Draw Perfect Lattice
+                const atoms = [];
+                for(let x=-1; x<=1; x++) {
+                    for(let y=-1; y<=1; y++) {
+                        for(let z=-1; z<=1; z++) {
+                            atoms.push(spawn(x, y, z, matBase));
+                        }
+                    }
+                }
+                
+                // 2. Spawn Intruder high up
+                const intruder = spawn(0.5, 5, 0.5, matDefect, 0.9);
+                
+                // 3. Drop Intruder
+                new TWEEN.Tween(intruder.position)
+                    .to({y: 0.5}, 1000)
+                    .easing(TWEEN.Easing.Bounce.Out)
+                    .start();
+                    
+                // 4. Push neighbors away upon impact
+                setTimeout(() => {
+                    atoms.forEach(a => {
+                        if(a.position.length() < 1.1) {
+                             const targetPos = a.position.clone().multiplyScalar(1.15);
+                             new TWEEN.Tween(a.position).to(targetPos, 800).easing(TWEEN.Easing.Cubic.Out).start();
+                        }
+                    });
+                }, 600);
+            }
+
+            else if (type === 'substitutional') {
+                // 1. Draw Perfect Lattice
+                let target = null;
+                const atoms = [];
+                for(let x=-1; x<=1; x++) {
+                    for(let y=-1; y<=1; y++) {
+                        for(let z=-1; z<=1; z++) {
+                            const a = spawn(x, y, z, matBase);
+                            if(x===0 && y===0 && z===0) target = a;
+                            else atoms.push(a);
+                        }
+                    }
+                }
+                
+                // 2. Animate Transformation (Color + Scale)
+                if(target) {
+                     // Flash effect using emissive would be better but we swap materials/scale
+                     new TWEEN.Tween(target.scale)
+                        .to({x: 1.3, y: 1.3, z: 1.3}, 1000)
+                        .easing(TWEEN.Easing.Elastic.Out)
+                        .onStart(() => target.material = matImpurity) // Swap visual
+                        .start();
+                }
+                
+                // 3. Strain field expansion
+                setTimeout(() => {
+                    atoms.forEach(a => {
+                        if(a.position.length() < 1.1) {
+                             const targetPos = a.position.clone().multiplyScalar(1.08);
+                             new TWEEN.Tween(a.position).to(targetPos, 800).easing(TWEEN.Easing.Cubic.Out).start();
+                        }
+                    });
+                }, 200);
+            }
+
+            else if (type === 'frenkel') {
+                // 1. Perfect Lattice
+                const atoms = [];
+                let target = null;
+                for(let x=-1; x<=1; x++) {
+                    for(let y=-1; y<=1; y++) {
+                        for(let z=-1; z<=1; z++) {
+                            const a = spawn(x, y, z, matBase);
+                            if(x===0 && y===0 && z===0) target = a;
+                            else atoms.push(a);
+                        }
+                    }
+                }
+                
+                // 2. Animate Jump
+                if(target) {
+                    target.material = matDefect; // Highlight
+                    // Jump Path: Up then Over
+                    new TWEEN.Tween(target.position)
+                        .to({x: 0.3, y: 0.3, z: 0.3}, 400) // Move slightly
+                        .chain(
+                            new TWEEN.Tween(target.position)
+                            .to({x: 0.6, y: 0.6, z: 0.6}, 600) // Land in interstitial
+                            .easing(TWEEN.Easing.Back.Out)
+                        )
+                        .start();
+                }
+            }
+            
+            else if (type === 'schottky') {
+                 // Ionic Lattice
+                 const matCation = new THREE.MeshPhysicalMaterial({ color: 0xa78bfa, metalness: 0.1, roughness: 0.2 });
+                 const matAnion = new THREE.MeshPhysicalMaterial({ color: 0x34d399, metalness: 0.1, roughness: 0.2 });
+                 
+                 const targets = [];
+                 
+                 for(let x=-1.5; x<=1.5; x+=1) {
+                    for(let y=-1.5; y<=1.5; y+=1) {
+                        for(let z=-1.5; z<=1.5; z+=1) {
+                            const ix = Math.round(x*2); const iy = Math.round(y*2); const iz = Math.round(z*2);
+                            const isCation = ((Math.abs(ix + iy + iz)) % 2 !== 0);
+                            
+                            const a = spawn(x, y, z, isCation ? matCation : matAnion, isCation?0.7:1.1);
+                            
+                            // Identify pair to remove
+                            if (x===0.5 && y===0.5 && z===0.5) targets.push(a);
+                            if (x===-0.5 && y===0.5 && z===0.5) targets.push(a);
+                        }
+                    }
+                 }
+                 
+                 // Animate disappearance
+                 setTimeout(() => {
+                     targets.forEach(t => {
+                         new TWEEN.Tween(t.scale).to({x:0, y:0, z:0}, 1000).easing(TWEEN.Easing.Back.In).start();
+                         new TWEEN.Tween(t.material).to({opacity:0}, 1000).start();
+                     });
+                 }, 500);
+            }
+
+            else if (type === 'edge') {
+                // 1. Setup atoms. "Extra" plane starts high up.
+                const atoms = [];
+                for(let z=-1; z<=1; z++) {
+                    // Top half (y >= 0.5)
+                    for(let x=-2.5; x<=2.5; x+=1) {
+                         for(let y=0.5; y<=2.5; y+=1) {
+                             let startY = y;
+                             let startX = x * 0.9;
+                             const isExtraPlane = (x===-0.5 || x===0.5);
+                             
+                             if(isExtraPlane) startY += 4.0; // Start high up
+                             
+                             const a = spawn(startX, startY, z, isExtraPlane ? matDefect : matBase);
+                             
+                             // Target pos
+                             let endX = x * 0.9;
+                             let endY = y;
+                             
+                             new TWEEN.Tween(a.position)
+                                .to({x: endX, y: endY}, 1500)
+                                .easing(TWEEN.Easing.Bounce.Out)
+                                .delay(isExtraPlane ? 0 : 500) // Plane falls, then others might adjust? No, simpler to fall in.
+                                .start();
+                         }
+                    }
+                    // Bottom half
+                    for(let x=-2; x<=2; x+=1) {
+                        for(let y=-2.5; y<=-0.5; y+=1) {
+                            // Start Regular
+                            const startX = x;
+                            const startY = y;
+                            const a = spawn(startX, startY, z, matBase);
+                            
+                            // End Distorted (Bending down/out)
+                            let endX = x * 1.15;
+                            let endY = y;
+                            if(Math.abs(x)<1) endY += 0.2;
+                            
+                            // Delay bottom reaction until plane hits
+                            new TWEEN.Tween(a.position)
+                                .to({x: endX, y: endY}, 1000)
+                                .delay(800)
+                                .easing(TWEEN.Easing.Cubic.Out)
+                                .start();
+                        }
+                    }
+                }
+            }
+            
+            else if (type === 'screw') {
+                 // Start Perfect Block
+                 for(let x=-2; x<=2; x++) {
+                    for(let y=-2; y<=2; y++) {
+                        for(let z=-2; z<=2; z++) {
+                            const isCore = (Math.abs(x)<=1 && Math.abs(y)<=1);
+                            const a = spawn(x, y, z, isCore ? matDefect : matBase);
+                            
+                            if(x===0 && y===0) continue; 
+                            
+                            // Calculate displacement
+                            const b = 1.0; 
+                            const theta = Math.atan2(y, x);
+                            const displacement = (b * theta) / (2 * Math.PI);
+                            
+                            // Tween Z
+                            new TWEEN.Tween(a.position)
+                                .to({z: z + displacement}, 2000)
+                                .easing(TWEEN.Easing.Sinusoidal.InOut)
+                                .start();
+                        }
+                    }
+                }
+            }
+            
+            else if (type === 'grain') {
+                // Left Grain (Static)
+                for(let x=-3; x<=-0.5; x++) {
+                    for(let y=-2; y<=2; y++) {
+                        spawn(x, y, 0, matBase);
+                    }
+                }
+                
+                // Right Grain (Rotates)
+                const rightAtoms = [];
+                for(let x=0.5; x<=3; x++) {
+                    for(let y=-2; y<=2; y++) {
+                        // Start aligned
+                        const a = spawn(x, y, 0, matImpurity);
+                        // Target Rotated
+                        const angle = 15 * Math.PI/180;
+                        const rx = x * Math.cos(angle) - y * Math.sin(angle);
+                        const ry = x * Math.sin(angle) + y * Math.cos(angle);
+                        
+                        new TWEEN.Tween(a.position)
+                            .to({x: rx, y: ry}, 1500)
+                            .easing(TWEEN.Easing.Quadratic.InOut)
+                            .start();
+                    }
+                }
+            }
+            
+            else if (type === 'creep') {
+                // 1. Draw solid interface
+                 const left = []; const right = [];
+                 for(let x=-2.5; x<=-0.4; x+=0.8) {
+                    for(let y=-2.5; y<=2.5; y+=0.8) {
+                        for(let z=-1; z<=1; z++) left.push(spawn(x, y, z, matBase, 0.9));
+                    }
+                }
+                for(let x=0.4; x<=2.5; x+=0.8) {
+                    for(let y=-2.5; y<=2.5; y+=0.8) {
+                        for(let z=-1; z<=1; z++) right.push(spawn(x, y, z, matBase, 0.9));
+                    }
+                }
+                
+                // 2. Pull apart
+                left.forEach(a => new TWEEN.Tween(a.position).to({x: a.position.x - 0.2}, 2000).start());
+                right.forEach(a => new TWEEN.Tween(a.position).to({x: a.position.x + 0.2}, 2000).start());
+                
+                // 3. Form cavities (fade in)
+                for(let y=-2; y<=2; y+=1.2) {
+                     const voidMesh = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.35, 16, 16), 
+                        new THREE.MeshBasicMaterial({color: 0xffffff, wireframe:true, transparent:true, opacity:0})
+                    );
+                    voidMesh.position.set(0, y, 0);
+                    voidMesh.scale.set(0,0,0);
+                    defectsGroup.add(voidMesh);
+                    
+                    new TWEEN.Tween(voidMesh.material).to({opacity:0.4}, 2000).delay(1000).start();
+                    new TWEEN.Tween(voidMesh.scale).to({x:1, y:1, z:1}, 2000).delay(1000).start();
+                }
+            }
+
+            else if (type === 'fatigue') {
+                 // 1. Create solid block with pre-notch
+                 const atoms = [];
+                 // 2D Array to easier access
+                 const grid = [];
+                 
+                 for(let x=-2.5; x<=2.5; x+=0.7) {
+                    for(let y=-2.0; y<=2.0; y+=0.7) {
+                        for(let z=-0.5; z<=0.5; z+=1) { 
+                            if (x < -1.5 && Math.abs(y) < (x + 3.0)*0.8 ) continue; // Initial Notch
+                            
+                            const a = spawn(x, y, z, matBase, 0.9);
+                            a.userData = { origX: x, origY: y }; // Store pos
+                            atoms.push(a);
+                        }
+                    }
+                 }
+                 
+                 // 2. Animate Cyclic Loading + Crack Growth
+                 // Cycle 1: Tension
+                 new TWEEN.Tween(defectsGroup.scale)
+                    .to({y: 1.1}, 1000)
+                    .yoyo(true).repeat(3)
+                    .onRepeat((obj) => {
+                        // Grow crack deeper on each cycle
+                        // "Delete" atoms near y=0, advancing x
+                        const cycle = 3 - obj._repeat; // 0, 1, 2...
+                        const crackDepth = -1.5 + (cycle * 0.8);
+                        
+                        atoms.forEach(a => {
+                            if(a.visible && a.position.x < crackDepth && Math.abs(a.userData.origY) < 0.4) {
+                                // "Break" atom - fly off or vanish
+                                new TWEEN.Tween(a.scale).to({x:0, y:0, z:0}, 300).start();
+                                a.visible = false;
+                            }
+                        });
+                    })
+                    .start();
+            }
+        }
+
+        function setSystemPreset(sys) {
+            const m = {
+                'cubic': [1,1,1,90,90,90],
+                'tetragonal': [1,1,1.5,90,90,90],
+                'orthorhombic': [1,1.2,1.5,90,90,90],
+                'monoclinic': [1,1.2,1.5,90,105,90],
+                'triclinic': [1,1.2,1.5,100,110,95],
+                'hexagonal': [1,1,1.5,90,90,120]
+            };
+            const v = m[sys];
+            document.getElementById('input-a').value = v[0];
+            document.getElementById('input-b').value = v[1];
+            document.getElementById('input-c').value = v[2];
+            document.getElementById('input-alpha').value = v[3];
+            document.getElementById('input-beta').value = v[4];
+            document.getElementById('input-gamma').value = v[5];
+            updateLattice();
+        }
+
+        // --- CALC LOGIC ---
+        function calculateDensity() {
+            const M = parseFloat(document.getElementById('calc-M').value);
+            const a = parseFloat(document.getElementById('calc-a').value);
+            const n = parseFloat(document.getElementById('calc-n-input').value);
+            const rho = (n * M) / (6.022e23 * Math.pow(a * 1e-8, 3));
+            document.getElementById('res-density').innerText = `ρ = ${rho.toFixed(3)} g/cm³`;
+        }
+        function calculateN() {
+            const M = parseFloat(document.getElementById('calc-M').value);
+            const a = parseFloat(document.getElementById('calc-a').value);
+            const rho = parseFloat(document.getElementById('calc-rho').value);
+            const n = (rho * 6.022e23 * Math.pow(a * 1e-8, 3)) / M;
+            let s = "Unknown";
+            if(Math.abs(n-1)<0.2) s="Simple Cubic"; else if(Math.abs(n-2)<0.2) s="BCC"; else if(Math.abs(n-4)<0.2) s="FCC";
+            document.getElementById('res-structure').innerHTML = `n ≈ ${n.toFixed(2)} (${s})`;
+        }
+
+        // Init
+        initAxes(); 
+        setSystemPreset('cubic');
+        setMode('systems');
+
+        function animate(time) {
+            requestAnimationFrame(animate);
+            TWEEN.update(time);
+            
+            if(autoRotate) {
+                crystalGroup.rotation.y += 0.002;
+            }
+
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
